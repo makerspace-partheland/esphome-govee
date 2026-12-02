@@ -1,0 +1,19 @@
+"""Supply the CMSIS intrinsics to the RTL8720C FreeRTOS tasks translation unit."""
+
+from pathlib import Path
+
+Import("env")  # Provided by SCons.
+
+
+def include_cmsis_for_tasks(build_env, node):
+    sdk = Path(build_env.PioPlatform().get_package_dir("framework-realtek-ambz2"))
+    cmsis = sdk / "component/soc/realtek/8710c/cmsis/cmsis-core/include/cmsis_compiler.h"
+    if not cmsis.is_file():
+        raise FileNotFoundError(cmsis)
+
+    tasks_env = build_env.Clone()
+    tasks_env.Append(CFLAGS=["-include", str(cmsis)])
+    return tasks_env.StaticObject(node)[0]
+
+
+env.AddBuildMiddleware(include_cmsis_for_tasks, "*/library-freertos*/FreeRTOS/Source/tasks.c")

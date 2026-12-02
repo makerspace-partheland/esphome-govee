@@ -1,0 +1,49 @@
+# Native H6056 state tests with ESPHome entities and an in-memory UART.
+esphome:
+  name: h6056-brightness-test
+  build_flags:
+    - -DUSE_GOVEE_H6056
+    - -DUSE_GOVEE_DREAMVIEW_STATUS
+    - '-DGOVEE_H6076_VERSION=\"test\"'
+  includes:
+    - h6056_brightness_light_test.h
+    - ../components/govee_h6076
+  on_boot:
+    priority: -1000
+    then:
+      - lambda: run_h6056_brightness_light_tests(*id(framework_light));
+
+host:
+
+logger:
+  level: ERROR
+
+uart:
+  port: /dev/null
+  baud_rate: 115200
+
+sha256:
+
+network:
+
+udp:
+  addresses: [127.0.0.1]
+
+binary_sensor:
+  - platform: template
+    name: Framework binary sensor
+
+output:
+  - platform: template
+    id: channel
+    type: float
+    write_action:
+      - lambda: return;
+
+light:
+  - platform: rgb
+    id: framework_light
+    gamma_correct: 2.0
+    red: channel
+    green: channel
+    blue: channel

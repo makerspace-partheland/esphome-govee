@@ -1,0 +1,41 @@
+# Native test with real ESPHome LightState; no hardware is accessed.
+# CXX must define USE_GOVEE_DREAMVIEW and a quoted GOVEE_H6076_VERSION.
+# The test header precedes the component directory for protected fixture access.
+esphome:
+  name: dreamview-brightness-test
+  includes:
+    - dreamview_brightness_light_test.h
+    - ../components/govee_h6076
+  on_boot:
+    priority: -1000
+    then:
+      - lambda: run_dreamview_brightness_light_tests();
+host:
+logger:
+  level: ERROR
+uart:
+  port: /dev/null
+  baud_rate: 115200
+output:
+  - platform: template
+    id: channel
+    type: float
+    write_action:
+      - lambda: return;
+light:
+  - platform: rgb
+    id: framework_light
+    gamma_correct: 1.0
+    red: channel
+    green: channel
+    blue: channel
+switch:
+  - platform: template
+    name: Framework switch
+    optimistic: true
+button:
+  - platform: template
+    name: Framework button
+binary_sensor:
+  - platform: template
+    name: Framework binary sensor

@@ -1,0 +1,343 @@
+# Paste the whole file into a dashboard's raw configuration editor.
+# Change entity IDs and labels only in this mapping. YAML aliases below reuse them.
+button_card_templates:
+  h6076_entities:
+    variables:
+      master: &master light.dreamview_master
+      member: &member light.dreamview_member
+      lock: &lock binary_sensor.dreamview_member_locked
+      running: &running binary_sensor.dreamview_member_active
+      sync: &sync switch.dreamview_master_synchronization
+      same: &same switch.dreamview_master_same_brightness
+      level: &level number.dreamview_master_member_1_brightness
+      effect: &effect select.dreamview_master_music_effect
+      variant: &variant select.dreamview_master_music_variant
+      sensitivity: &sensitivity number.dreamview_master_music_sensitivity
+      palette: &palette light.dreamview_master_music_palette
+      master_name: &master_name Master
+      member_name: &member_name Teilnehmer
+  h6076_row:
+    template: h6076_entities
+    icon: mdi:floor-lamp
+    show_state: false
+    hold_action: {action: none}
+    double_tap_action: {action: none}
+    styles:
+      card:
+        - height: 52px
+        - padding: 4px 12px
+        - box-shadow: none
+      grid:
+        - grid-template-areas: '"i n toggle"'
+        - grid-template-columns: 24px minmax(0, 1fr) 44px
+        - column-gap: 10px
+      icon:
+        - width: 20px
+        - color: var(--secondary-text-color)
+      name:
+        - justify-self: start
+        - font-size: 14px
+        - font-weight: 500
+      custom_fields:
+        toggle:
+          - width: 44px
+          - height: 44px
+  h6076_switch:
+    template: h6076_entities
+    show_name: false
+    show_icon: false
+    hold_action: {action: none}
+    double_tap_action: {action: none}
+    custom_fields:
+      knob: ' '
+    styles:
+      card:
+        - width: 44px
+        - height: 44px
+        - background: transparent
+        - border: none
+        - border-radius: 0
+        - box-shadow: none
+        - overflow: visible
+        - --knob-left: '[[[ return variables.effective === "on" ? "17px" : variables.effective === "off" ? "1px" : "9px"; ]]]'
+      grid:
+        - grid-template-areas: '"knob"'
+      custom_fields:
+        knob:
+          - width: 36px
+          - height: 20px
+          - border-radius: 12px
+          - box-sizing: border-box
+          - border: 2px solid var(--secondary-text-color)
+          - background: '[[[ return variables.effective === "on" ? "var(--switch-checked-track-color, var(--primary-color))" : "var(--switch-unchecked-track-color, var(--disabled-text-color))"; ]]]'
+          - opacity: '[[[ return variables.effective === "unknown" ? "0.45" : "1"; ]]]'
+          - position: relative
+    extra_styles: |
+      #knob::after {
+        content: '';
+        position: absolute;
+        top: 1px;
+        left: var(--knob-left);
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--primary-text-color);
+      }
+
+title: DreamView
+views:
+  - title: Lampen
+    path: lamps
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: custom:button-card
+            template: h6076_row
+            entity: *master
+            name: *master_name
+            tap_action:
+              action: fire-dom-event
+              browser_mod:
+                service: browser_mod.popup
+                data:
+                  title: *master_name
+                  content:
+                    type: vertical-stack
+                    cards:
+                      - type: entities
+                        show_header_toggle: false
+                        entities:
+                          - entity: *master
+                            name: Licht
+                            tap_action: {action: none}
+                      - type: conditional
+                        conditions: &active
+                          - condition: state
+                            entity: *sync
+                            state: 'on'
+                        card:
+                          type: entities
+                          show_header_toggle: false
+                          entities:
+                            - entity: *same
+                              name: Gleiche Helligkeit
+                              tap_action: {action: none}
+                      - type: tile
+                        color: primary
+                        entity: *master
+                        name: Helligkeit
+                        icon: mdi:brightness-6
+                        hide_state: true
+                        tap_action: &none {action: none}
+                        icon_tap_action: *none
+                        hold_action: *none
+                        features_position: inline
+                        features: [{type: light-brightness}]
+                      - type: conditional
+                        conditions:
+                          - condition: state
+                            entity: *sync
+                            state: 'on'
+                          - condition: state
+                            entity: *same
+                            state: 'off'
+                        card:
+                          type: tile
+                          color: primary
+                          entity: *level
+                          name: *member_name
+                          icon: mdi:brightness-6
+                          hide_state: true
+                          tap_action: *none
+                          icon_tap_action: *none
+                          hold_action: *none
+                          features_position: inline
+                          features: [{type: numeric-input, style: slider}]
+                      - type: conditional
+                        conditions: &sync_on
+                          - condition: state
+                            entity: *sync
+                            state: 'on'
+                        card:
+                          type: tile
+                          color: primary
+                          entity: *palette
+                          name: DreamView-Farben
+                          icon: mdi:palette
+                          hide_state: true
+                          tap_action: &more {action: more-info}
+                          icon_tap_action: *more
+                          hold_action: *none
+                      - type: conditional
+                        conditions: &sync_off
+                          - condition: state
+                            entity: *sync
+                            state: 'off'
+                        card:
+                          type: tile
+                          color: primary
+                          entity: *master
+                          name: Farbe
+                          icon: mdi:palette
+                          hide_state: true
+                          tap_action: *more
+                          icon_tap_action: *more
+                          hold_action: *none
+                      - type: conditional
+                        conditions: &sync_running
+                          - condition: state
+                            entity: *sync
+                            state: 'on'
+                          - condition: state
+                            entity: *master
+                            state: 'on'
+                        card:
+                          type: tile
+                          color: primary
+                          entity: *effect
+                          name: Effekt
+                          icon: mdi:creation
+                          hide_state: true
+                          tap_action: *none
+                          icon_tap_action: *none
+                          hold_action: *none
+                          features_position: inline
+                          features: [{type: select-options}]
+                      - type: conditional
+                        conditions: *sync_off
+                        card:
+                          type: tile
+                          color: primary
+                          entity: *master
+                          name: Effekt
+                          icon: mdi:creation
+                          hide_state: true
+                          tap_action: *none
+                          icon_tap_action: *none
+                          hold_action: *none
+                          features_position: inline
+                          features: [{type: light-effect}]
+                      - type: conditional
+                        conditions: *sync_running
+                        card:
+                          type: tile
+                          color: primary
+                          entity: *variant
+                          name: Dynamik
+                          icon: mdi:sine-wave
+                          hide_state: true
+                          tap_action: *none
+                          icon_tap_action: *none
+                          hold_action: *none
+                          features_position: inline
+                          features: [{type: select-options}]
+                      - type: conditional
+                        conditions: *sync_on
+                        card:
+                          type: tile
+                          color: primary
+                          entity: *sensitivity
+                          name: Empfindlichkeit
+                          icon: mdi:microphone
+                          hide_state: true
+                          tap_action: *none
+                          icon_tap_action: *none
+                          hold_action: *none
+                          features_position: inline
+                          features: [{type: numeric-input, style: slider}]
+                      - type: entities
+                        show_header_toggle: false
+                        entities:
+                          - entity: *sync
+                            name: DreamView
+                            tap_action: *none
+            custom_fields:
+              toggle:
+                card:
+                  type: custom:button-card
+                  template: h6076_switch
+                  entity: *master
+                  variables:
+                    effective: '[[[ return ["on", "off"].includes(entity?.state) ? entity.state : "unknown"; ]]]'
+                  tap_action:
+                    action: '[[[ return ["on", "off"].includes(entity?.state) ? "toggle" : "none"; ]]]'
+          - type: custom:button-card
+            template: h6076_row
+            entity: *member
+            name: *member_name
+            triggers_update: &participant_updates
+              - *member
+              - *lock
+              - *running
+            tap_action:
+              action: '[[[ return states[variables.lock]?.state === "off" ? "fire-dom-event" : "none"; ]]]'
+              browser_mod:
+                service: browser_mod.popup
+                data:
+                  title: *member_name
+                  content:
+                    type: conditional
+                    conditions:
+                      - condition: state
+                        entity: *lock
+                        state: 'off'
+                    card:
+                      type: vertical-stack
+                      cards:
+                        - type: entities
+                          show_header_toggle: false
+                          entities:
+                            - entity: *member
+                              name: Licht
+                              tap_action: *none
+                        - type: tile
+                          color: primary
+                          entity: *member
+                          name: Helligkeit
+                          icon: mdi:brightness-6
+                          hide_state: true
+                          tap_action: *none
+                          icon_tap_action: *none
+                          hold_action: *none
+                          features_position: inline
+                          features: [{type: light-brightness}]
+                        - type: tile
+                          color: primary
+                          entity: *member
+                          name: Farbe
+                          icon: mdi:palette
+                          hide_state: true
+                          tap_action: *more
+                          icon_tap_action: *more
+                          hold_action: *none
+                        - type: tile
+                          color: primary
+                          entity: *member
+                          name: Effekt
+                          icon: mdi:creation
+                          hide_state: true
+                          tap_action: *none
+                          icon_tap_action: *none
+                          hold_action: *none
+                          features_position: inline
+                          features: [{type: light-effect}]
+            custom_fields:
+              toggle:
+                card:
+                  type: custom:button-card
+                  template: h6076_switch
+                  entity: *member
+                  triggers_update: *participant_updates
+                  variables:
+                    effective: |
+                      [[[
+                        const lock = states[variables.lock]?.state;
+                        const running = states[variables.running]?.state;
+                        const local = entity?.state;
+                        if (lock === 'on') {
+                          return ['on', 'off'].includes(running) ? running : 'unknown';
+                        } else if (lock !== 'off') return 'unknown';
+                        return ['on', 'off'].includes(local) ? local : 'unknown';
+                      ]]]
+                  tap_action:
+                    action: '[[[ return states[variables.lock]?.state === "off" && ["on", "off"].includes(entity?.state) ? "toggle" : "none"; ]]]'

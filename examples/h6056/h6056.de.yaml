@@ -1,0 +1,91 @@
+esphome:
+  name: govee-h6056
+  friendly_name: Govee RGBICWW Flow Plus Lichtbalken (H6056)
+
+esp32:
+  variant: ESP32C3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP_CONSOLE_NONE: "y"
+      CONFIG_ESP_CONSOLE_SECONDARY_NONE: "y"
+
+logger:
+  hardware_uart: UART0
+  baud_rate: 0
+  level: WARN
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+  power_save_mode: none
+  reboot_timeout: 0s
+
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    encryption:
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/makerspace-partheland/esphome-govee.git
+      ref: main
+    components: [govee_h6076]
+
+uart:
+  id: light_controller
+  tx_pin: GPIO19
+  rx_pin: GPIO18
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 2048
+
+udp:
+  id: dreamview_udp
+  port: 18512
+
+switch: []
+binary_sensor: []
+text_sensor: []
+
+light:
+  - platform: govee_h6076
+    model: H6056
+    name: Lichtbalken
+    uart_id: light_controller
+    local_music:
+      name: Lokaler Musikmodus
+    bar_switches:
+      - name: Linker Lichtbalken
+      - name: Rechter Lichtbalken
+    bar_segments:
+      - name: Linkes Segment 1
+      - name: Linkes Segment 2
+      - name: Linkes Segment 3
+      - name: Linkes Segment 4
+      - name: Linkes Segment 5
+      - name: Linkes Segment 6
+      - name: Rechtes Segment 1
+      - name: Rechtes Segment 2
+      - name: Rechtes Segment 3
+      - name: Rechtes Segment 4
+      - name: Rechtes Segment 5
+      - name: Rechtes Segment 6
+    dreamview_status:
+      udp_id: dreamview_udp
+      key: !secret dreamview_status_key
+      fr_address:
+        name: Bluetooth-Adresse des Lichtcontrollers
+      participant:
+        name: DreamView Teilnehmersperre
+      running:
+        name: DreamView Teilnehmer aktiv

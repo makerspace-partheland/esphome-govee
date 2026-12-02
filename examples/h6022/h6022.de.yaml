@@ -1,0 +1,196 @@
+esphome:
+  name: govee-h6022
+  friendly_name: Govee Tischlampe 2 (H6022)
+  min_version: 2026.10.2
+  platformio_options:
+    platform_packages:
+      - platformio/toolchain-gccarmnoneeabi@1.140201.0
+
+rtl87xx:
+  board: generic-rtl8720cm-4mb-1712k
+  framework:
+    version: 1.14.0
+
+logger:
+  hardware_uart: UART2
+  level: WARN
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+
+api:
+  actions:
+    # Verwendet die eingestellte Musikpalette. Bei Energie und Rhythmus bedeutet Ein „Ruhig“,
+    # bei Spektrum und Hüpfen „Bunte Effekte“, bei Farbmalerei „Dispergierwirkung“, bei Meteorregen „nach rechts“.
+    - action: set_music_variant
+      variables:
+        enabled: bool
+      then:
+        - lambda: |-
+            if (!id(table_program).request_music_variant(enabled))
+              ESP_LOGW("govee_h6076", "Select a supported music mode first");
+    - action: set_touch_window
+      variables:
+        enabled: bool
+        start_hour: int
+        start_minute: int
+        end_hour: int
+        end_minute: int
+        sensitivity: int
+        brightness: int
+      then:
+        - lambda: |-
+            if (!id(table_output).set_h6022_touch(enabled, start_hour, start_minute, end_hour, end_minute,
+                                                  sensitivity, brightness))
+              ESP_LOGW("govee_h6076", "Touchpad command rejected");
+    - action: set_wake
+      variables:
+        enabled: bool
+        hour: int
+        minute: int
+        # 0 = einmalig. Für eine Wiederholung die Tage addieren: Mo 1 bis So 64 (Zweierpotenzen).
+        repeat_mask: int
+        fade_minutes: int
+        brightness: int
+      then:
+        - lambda: |-
+            if (!id(table_output).set_h6022_wake(enabled, hour, minute, repeat_mask, fade_minutes, brightness))
+              ESP_LOGW("govee_h6076", "Wake command rejected");
+    - action: set_timer
+      variables:
+        slot: int
+        enabled: bool
+        power: bool
+        hour: int
+        minute: int
+        # 0 = einmalig. Für eine Wiederholung die Tage addieren: Mo 1 bis So 64 (Zweierpotenzen).
+        repeat_mask: int
+      then:
+        - lambda: |-
+            if (!id(table_output).set_h6022_timer(slot, enabled, power, hour, minute, repeat_mask))
+              ESP_LOGW("govee_h6076", "Timer command rejected");
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    encryption:
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/makerspace-partheland/esphome-govee.git
+      ref: main
+    components: [govee_h6076]
+
+uart:
+  id: lamp_uart
+  tx_pin: PA14
+  rx_pin: PA13
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+
+time:
+  - platform: homeassistant
+    id: lamp_clock
+
+udp:
+  id: dreamview_udp
+  port: 18512
+
+binary_sensor: []
+button: []
+switch: []
+select: []
+number: []
+sensor: []
+text_sensor: []
+
+light:
+  - platform: govee_h6076
+    model: H6022
+    output_id: table_output
+    dreamview_status:
+      udp_id: dreamview_udp
+      key: !secret dreamview_status_key
+      participant:
+        name: DreamView Teilnehmersperre
+      running:
+        name: DreamView Teilnehmer aktiv
+      fr_address:
+        name: DreamView Controller-Adresse
+    native_sleep: true
+    sleep_timer:
+      name: Einschlaftimer
+    sleep_remaining:
+      name: Verbleibende Einschlafzeit
+    native_timer_count:
+      name: Aktive Gerätetimer
+    native_timer_summary:
+      name: Gerätetimer
+    touch_summary:
+      name: Einfacher Schalter
+    wake_summary:
+      name: Weckplan
+    native_wake_status:
+      name: Weckstatus
+    rhythm_calm:
+      name: Ruhiger Rhythmus
+    device_music_sensitivity:
+      name: Musikempfindlichkeit
+    table_segments:
+      - name: Lichtsegment 1
+      - name: Lichtsegment 2
+      - name: Lichtsegment 3
+      - name: Lichtsegment 4
+      - name: Lichtsegment 5
+      - name: Lichtsegment 6
+      - name: Lichtsegment 7
+      - name: Lichtsegment 8
+      - name: Lichtsegment 9
+      - name: Lichtsegment 10
+      - name: Lichtsegment 11
+      - name: Lichtsegment 12
+      - name: Lichtsegment 13
+      - name: Lichtsegment 14
+      - name: Lichtsegment 15
+    music_palette: [0xFF0000, 0xFF7F00, 0xFFFF00, 0x00FF00, 0x0000FF, 0x00FFFF, 0x8B00FF]
+    music_colors:
+      - name: Musik-Palettenfarbe 1
+      - name: Musik-Palettenfarbe 2
+      - name: Musik-Palettenfarbe 3
+      - name: Musik-Palettenfarbe 4
+      - name: Musik-Palettenfarbe 5
+      - name: Musik-Palettenfarbe 6
+      - name: Musik-Palettenfarbe 7
+      - name: Musik-Palettenfarbe 8
+    program_status:
+      name: Aktives Lichtprogramm
+    native_program:
+      id: table_program
+      name: Lichtprogramm
+      animations:
+        - tidal_drift
+        - copper_glow
+        - rim_light
+        - colour_signal
+    scene_presets:
+      slots:
+        - name: Szenentaste 1
+        - name: Szenentaste 2
+        - name: Szenentaste 3
+        - name: Szenentaste 4
+        - name: Szenentaste 5
+        - name: Szenentaste 6
+      refresh:
+        name: Szenentasten einlesen
+      status:
+        name: Status der Szenentasten
+    time_id: lamp_clock
+    name: Tischlampe
+    uart_id: lamp_uart

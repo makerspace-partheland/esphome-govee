@@ -1,0 +1,91 @@
+esphome:
+  name: govee-h6056
+  friendly_name: Govee 27cm RGBICWW Flow Plus Light Bars (H6056)
+
+esp32:
+  variant: ESP32C3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP_CONSOLE_NONE: "y"
+      CONFIG_ESP_CONSOLE_SECONDARY_NONE: "y"
+
+logger:
+  hardware_uart: UART0
+  baud_rate: 0
+  level: WARN
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+  power_save_mode: none
+  reboot_timeout: 0s
+
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    encryption:
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/makerspace-partheland/esphome-govee.git
+      ref: main
+    components: [govee_h6076]
+
+uart:
+  id: light_controller
+  tx_pin: GPIO19
+  rx_pin: GPIO18
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 2048
+
+udp:
+  id: dreamview_udp
+  port: 18512
+
+switch: []
+binary_sensor: []
+text_sensor: []
+
+light:
+  - platform: govee_h6076
+    model: H6056
+    name: Light Bars
+    uart_id: light_controller
+    local_music:
+      name: Local music
+    bar_switches:
+      - name: Left bar
+      - name: Right bar
+    bar_segments:
+      - name: Left segment 1
+      - name: Left segment 2
+      - name: Left segment 3
+      - name: Left segment 4
+      - name: Left segment 5
+      - name: Left segment 6
+      - name: Right segment 1
+      - name: Right segment 2
+      - name: Right segment 3
+      - name: Right segment 4
+      - name: Right segment 5
+      - name: Right segment 6
+    dreamview_status:
+      udp_id: dreamview_udp
+      key: !secret dreamview_status_key
+      fr_address:
+        name: Light controller Bluetooth address
+      participant:
+        name: DreamView local control lock
+      running:
+        name: DreamView member active
