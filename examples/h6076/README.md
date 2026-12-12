@@ -17,6 +17,8 @@ Im ESPHome Device Builder prüft **Validate** die Konfiguration. Auf der Kommand
 
 Der Anzeigename des Geräts steht unter `esphome.friendly_name`. Für Lampe und Regler die `name`-Einträge unter `light`, `sleep_timer` und `music_sensitivity` ändern. Effektnamen stehen jeweils unter `name` in `effects`.
 
+ESPHome speichert die Position des aktiven Effekts. Damit nach einem Update derselbe Effekt startet, in bestehenden Konfigurationen die bisherige Reihenfolge unter `effects` beibehalten.
+
 ## Hardwareeinstellungen
 
 Die Vorlage verwendet `variant: ESP32C3`, `flash_size: 4MB` und ESP-IDF für den ESP8685. Die Verbindung zum FR8018HD nutzt GPIO19 als TX und GPIO18 als RX bei 115200 Baud, 8N1. Die USB-Konsole bleibt deaktiviert, weil sie dieselben Pins belegt.
@@ -209,6 +211,8 @@ Use **Validate** in Device Builder to check the configuration, or run `esphome c
 ## Display names
 
 The display name of the device is defined by `esphome.friendly_name`. For the light and its controls, adjust the `name` entries under `light`, `sleep_timer` and `music_sensitivity`. The effect names are defined by `name` in each entry under `effects`.
+
+ESPHome saves the active effect’s position. To restore the same effect after an update, keep the original order under `effects` in existing configurations.
 
 ## Hardware settings
 

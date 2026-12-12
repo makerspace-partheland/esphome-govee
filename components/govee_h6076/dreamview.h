@@ -106,15 +106,45 @@ inline Packet dreamview_palette(const Palette &palette, uint8_t palette_size = 7
 // unbounded retry, allocation, or optimistic membership/connection confirmation.
 class DreamView {
  public:
-  enum class Operation : uint8_t { NONE, CREATE, ENABLE, DISABLE, REMOVE, MUSIC, RESTORE_BRIGHTNESS, BRIGHTNESS,
-                                   BRIGHTNESS_MODE };
+  enum class Operation : uint8_t {
+    NONE,
+    CREATE,
+    ENABLE,
+    DISABLE,
+    REMOVE,
+    MUSIC,
+    RESTORE_BRIGHTNESS,
+    BRIGHTNESS,
+    BRIGHTNESS_MODE
+  };
   enum class Step : uint8_t {
-    IDLE, READ_ENABLED, READ_MEMBERS, DISABLE, VERIFY_DISABLED, VERIFY_DISCONNECTED,
-    UPLOAD, READ_CONFIG, READ_STORED_CONFIG, ENABLE, VERIFY_ENABLED, REMOVE, VERIFY_REMOVED,
-    READ_MUSIC, WRITE_PALETTE, WRITE_MUSIC, VERIFY_MUSIC, VERIFY_MUSIC_ENABLED,
-    READ_BRIGHTNESS, WRITE_BRIGHTNESS, VERIFY_BRIGHTNESS,
-    READ_GROUP_BRIGHTNESS, WRITE_GROUP_BRIGHTNESS, VERIFY_GROUP_BRIGHTNESS,
-    READ_BRIGHTNESS_MODE, WRITE_BRIGHTNESS_MODE, VERIFY_BRIGHTNESS_MODE
+    IDLE,
+    READ_ENABLED,
+    READ_MEMBERS,
+    DISABLE,
+    VERIFY_DISABLED,
+    VERIFY_DISCONNECTED,
+    UPLOAD,
+    READ_CONFIG,
+    READ_STORED_CONFIG,
+    ENABLE,
+    VERIFY_ENABLED,
+    REMOVE,
+    VERIFY_REMOVED,
+    READ_MUSIC,
+    WRITE_PALETTE,
+    WRITE_MUSIC,
+    VERIFY_MUSIC,
+    VERIFY_MUSIC_ENABLED,
+    READ_BRIGHTNESS,
+    WRITE_BRIGHTNESS,
+    VERIFY_BRIGHTNESS,
+    READ_GROUP_BRIGHTNESS,
+    WRITE_GROUP_BRIGHTNESS,
+    VERIFY_GROUP_BRIGHTNESS,
+    READ_BRIGHTNESS_MODE,
+    WRITE_BRIGHTNESS_MODE,
+    VERIFY_BRIGHTNESS_MODE
   };
 
   void set_manage_group(bool manage_group) { this->manage_group_ = manage_group; }
@@ -130,9 +160,9 @@ class DreamView {
                              (count != 0 && stored.state == DreamViewStoredState::GROUP_APPLIED));
     for (size_t i = 0; this->stored_matches_ && i < count; ++i)
       this->stored_matches_ = stored.members[i] == members[i];
-    this->removed_ = this->manage_group_ && this->stored_matches_ && stored.state == DreamViewStoredState::GROUP_REMOVED;
-    if (brightness.version == 1 && brightness.valid && brightness.count == count &&
-        brightness.members == members &&
+    this->removed_ =
+        this->manage_group_ && this->stored_matches_ && stored.state == DreamViewStoredState::GROUP_REMOVED;
+    if (brightness.version == 1 && brightness.valid && brightness.count == count && brightness.members == members &&
         std::all_of(brightness.levels.begin(), brightness.levels.end(), [](uint8_t value) { return value <= 100; }))
       this->brightness_ = brightness;
     this->step_ = Step::READ_ENABLED;
@@ -148,8 +178,9 @@ class DreamView {
   bool brightness_mode_control() const { return this->brightness_mode_tracking_; }
   bool same_brightness() const { return this->same_brightness_; }
   bool requested_same_brightness() const {
-    return this->brightness_mode_pending_ ? this->requested_same_brightness_
-           : this->operation_ == Operation::BRIGHTNESS_MODE ? this->sent_same_brightness_ : this->same_brightness_;
+    return this->brightness_mode_pending_                   ? this->requested_same_brightness_
+           : this->operation_ == Operation::BRIGHTNESS_MODE ? this->sent_same_brightness_
+                                                            : this->same_brightness_;
   }
   uint32_t brightness_mode_revision() const { return this->brightness_mode_revision_; }
   bool group_brightness_known() const { return this->group_brightness_known_ || this->brightness_.valid; }
@@ -195,7 +226,7 @@ class DreamView {
   bool music_known() const { return this->music_known_; }
   uint8_t music_effect() const {
     return this->music_[0] == 2 ? this->music_[1] - DREAMVIEW_CARNIVAL_FIRST + DREAMVIEW_LIGHTSHOW_COUNT
-                              : this->music_[1];
+                                : this->music_[1];
   }
   bool music_variant() const { return this->music_[3] != 0; }
   uint8_t music_sensitivity() const { return this->music_[4]; }
@@ -221,9 +252,7 @@ class DreamView {
     this->queued_music_variant_change_ = true;
     return this->request(Operation::MUSIC);
   }
-  bool busy() const {
-    return this->step_ != Step::IDLE || this->storage_pending_ || this->brightness_storage_pending_;
-  }
+  bool busy() const { return this->step_ != Step::IDLE || this->storage_pending_ || this->brightness_storage_pending_; }
   bool has_packet() const {
     return this->step_ != Step::IDLE && !this->storage_pending_ && !this->brightness_storage_pending_;
   }
@@ -301,26 +330,28 @@ class DreamView {
     return this->members_connected_();
   }
   bool protects_static() const {
-    return this->tracking_ &&
-           (this->startup_pending_ || !this->enabled_known_ || !this->members_known_ || this->enabled_ ||
-            this->members_connected_() || this->operation_pending());
+    return this->tracking_ && (this->startup_pending_ || !this->enabled_known_ || !this->members_known_ ||
+                               this->enabled_ || this->members_connected_() || this->operation_pending());
   }
   uint8_t connected_members() const {
     uint8_t mask = 0;
-    if (this->enabled_known_ && this->members_known_)
-      for (size_t i = 0; i < this->count_; ++i)
+    if (this->enabled_known_ && this->members_known_) {
+      for (size_t i = 0; i < this->count_; ++i) {
         if (this->connections_[i] == 2)
           mask |= uint8_t(1U << i);
+      }
+    }
     return mask;
   }
   bool connected() const {
     if (!this->enabled_known_ || !this->enabled_ || !this->members_known_ || !this->group_uploaded_ ||
         (this->queued_operation_ != Operation::NONE && this->queued_operation_ != Operation::MUSIC &&
-          this->queued_operation_ != Operation::BRIGHTNESS))
+         this->queued_operation_ != Operation::BRIGHTNESS))
       return false;
-    for (size_t i = 0; i < this->count_; ++i)
+    for (size_t i = 0; i < this->count_; ++i) {
       if (this->connections_[i] != 2)
         return false;
+    }
     return this->count_ != 0;
   }
   const char *status() const {
@@ -345,13 +376,12 @@ class DreamView {
         (this->count_ == 0 && (operation == Operation::ENABLE || operation == Operation::CREATE)))
       return false;
     if (!this->manage_group_ && (operation == Operation::CREATE || operation == Operation::REMOVE ||
-                                (operation == Operation::ENABLE && !this->group_uploaded_)))
+                                 (operation == Operation::ENABLE && !this->group_uploaded_)))
       return false;
-    const bool sensitivity_only = this->queued_music_sensitivity_change_ &&
-                                  !this->queued_music_effect_change_ && !this->queued_music_variant_change_;
+    const bool sensitivity_only = this->queued_music_sensitivity_change_ && !this->queued_music_effect_change_ &&
+                                  !this->queued_music_variant_change_;
     if (operation == Operation::MUSIC &&
-        ((!this->enabled() && !(power_paused && sensitivity_only && this->enabled_known_)) ||
-         !this->group_uploaded_))
+        ((!this->enabled() && !(power_paused && sensitivity_only && this->enabled_known_)) || !this->group_uploaded_))
       return false;
     if ((operation == Operation::BRIGHTNESS || operation == Operation::BRIGHTNESS_MODE) &&
         !this->brightness_control_available(power_paused))
@@ -361,11 +391,11 @@ class DreamView {
       this->finish_();
     if (operation == Operation::DISABLE && this->step_ == Step::ENABLE && this->sent_step_ == Step::IDLE)
       this->finish_();
-    if (interrupts_group_control_(operation)) {
+    if (interrupts_group_control(operation)) {
       this->group_brightness_pending_ = false;
       this->brightness_mode_pending_ = false;
-      this->queued_music_effect_change_ = this->queued_music_variant_change_ =
-          this->queued_music_sensitivity_change_ = false;
+      this->queued_music_effect_change_ = this->queued_music_variant_change_ = this->queued_music_sensitivity_change_ =
+          false;
     }
     if (this->busy()) {
       this->queued_operation_ = operation;
@@ -376,9 +406,10 @@ class DreamView {
       if (this->brightness_.valid && this->palette_size_ == 0) {
         // An empty palette stays dark; persist only the level restored when a color returns.
         this->previous_saved_levels_ = this->brightness_.levels;
-        for (size_t i = 0; i <= this->count_; ++i)
+        for (size_t i = 0; i <= this->count_; ++i) {
           if (this->group_brightness_pending_ & (1U << i))
             this->brightness_.levels[i] = this->requested_group_levels_[i];
+        }
         this->group_brightness_pending_ = 0;
         this->group_saved_update_ = this->brightness_storage_pending_ = true;
       } else {
@@ -410,8 +441,8 @@ class DreamView {
       this->music_sensitivity_change_target_ = this->queued_music_sensitivity_change_;
       this->music_effect_change_target_ = this->queued_music_effect_change_;
       this->music_variant_change_target_ = this->queued_music_variant_change_;
-      this->queued_music_effect_change_ = this->queued_music_variant_change_ =
-          this->queued_music_sensitivity_change_ = false;
+      this->queued_music_effect_change_ = this->queued_music_variant_change_ = this->queued_music_sensitivity_change_ =
+          false;
       this->operation_ = operation;
       this->error_ = false;
       this->step_ = Step::READ_MUSIC;
@@ -432,10 +463,11 @@ class DreamView {
     this->removed_ = false;
     this->members_known_ = false;
     this->operation_ = operation;
-    if (operation == Operation::ENABLE)
+    if (operation == Operation::ENABLE) {
       this->prepare_palette_();
-    else
+    } else {
       this->step_ = Step::DISABLE;
+    }
     return true;
   }
   void service(uint32_t now, bool link, bool can_configure = true, bool can_restore_brightness = true,
@@ -469,9 +501,9 @@ class DreamView {
       this->request(Operation::BRIGHTNESS, power_paused);
     }
     if (!this->busy() && link && this->startup_pending_) {
-      const bool kept_removed = this->removed_ && !this->enabled_ && this->members_known_ &&
-                                std::all_of(this->connections_.begin(), this->connections_.end(),
-                                            [](uint8_t status) { return status == 0; });
+      const bool kept_removed =
+          this->removed_ && !this->enabled_ && this->members_known_ &&
+          std::all_of(this->connections_.begin(), this->connections_.end(), [](uint8_t status) { return status == 0; });
       if (!this->manage_group_ || (this->stored_matches_ && (this->group_uploaded_ || kept_removed))) {
         this->startup_pending_ = false;
       } else if (can_configure && this->enabled_known_ && this->members_known_) {
@@ -479,15 +511,15 @@ class DreamView {
         this->automatic_configuration_ = true;
       }
     }
-    if (!this->busy() && link && !this->startup_pending_ && !this->error_ && this->enabled_known_ &&
-        !this->enabled_ && this->group_uploaded_ && this->brightness_.valid && can_restore_brightness) {
+    if (!this->busy() && link && !this->startup_pending_ && !this->error_ && this->enabled_known_ && !this->enabled_ &&
+        this->group_uploaded_ && this->brightness_.valid && can_restore_brightness) {
       this->operation_ = Operation::RESTORE_BRIGHTNESS;
       this->restore_brightness_(Step::IDLE);
     }
     // Explicit palette edits are applied to the running program. An active
     // native session adopted at startup is left untouched below.
-    if (!this->busy() && link && !this->startup_pending_ && !this->error_ && this->enabled() &&
-        this->group_uploaded_ && this->palette_edit_pending_ && !this->palette_ready_) {
+    if (!this->busy() && link && !this->startup_pending_ && !this->error_ && this->enabled() && this->group_uploaded_ &&
+        this->palette_edit_pending_ && !this->palette_ready_) {
       this->request(Operation::MUSIC);
     }
     if (!this->busy() && link && uint32_t(now - this->last_poll_) >= POLL_INTERVAL_MS) {
@@ -506,9 +538,9 @@ class DreamView {
     }
     // The selection may change after preparation but before this UART slot is sent.
     if ((this->step_ == Step::WRITE_PALETTE && this->palette_size_ == 0 && !this->brightness_applied_) ||
-        ((this->step_ == Step::ENABLE ||
-          (this->step_ == Step::WRITE_MUSIC && !this->sensitivity_only_operation_() &&
-           (this->music_effect_change_target_ || this->palette_edit_pending_))) && !this->palette_ready_))
+        ((this->step_ == Step::ENABLE || (this->step_ == Step::WRITE_MUSIC && !this->sensitivity_only_operation_() &&
+                                          (this->music_effect_change_target_ || this->palette_edit_pending_))) &&
+         !this->palette_ready_))
       this->prepare_palette_();
     this->sent_step_ = this->step_;
     if (this->automatic_configuration_ &&
@@ -581,10 +613,11 @@ class DreamView {
     if (step == Step::WRITE_BRIGHTNESS_MODE) {
       if (data[0] != 0x33 || data[1] != 0x60 || data[2] != 4)
         return false;
-      if (data[3] != 0)
+      if (data[3] != 0) {
         this->fail();
-      else
+      } else {
         this->step_ = Step::VERIFY_BRIGHTNESS_MODE;
+      }
     } else if (step == Step::READ_BRIGHTNESS_MODE || step == Step::VERIFY_BRIGHTNESS_MODE) {
       if (data[0] != 0xAA || data[1] != 0x60 || data[2] != 4 || data[3] > 1)
         return false;
@@ -602,9 +635,10 @@ class DreamView {
     } else if (step == Step::READ_GROUP_BRIGHTNESS || step == Step::VERIFY_GROUP_BRIGHTNESS) {
       if (data[0] != 0xAA || data[1] != 0x60 || data[2] != 3)
         return false;
-      for (size_t i = 0; i <= this->count_; ++i)
+      for (size_t i = 0; i <= this->count_; ++i) {
         if (data[3 + i] > 100)
           return false;
+      }
       if (!this->group_brightness_known_ ||
           !std::equal(data + 3, data + 4 + this->count_, this->group_levels_.begin())) {
         std::copy_n(data + 3, this->count_ + 1, this->group_levels_.begin());
@@ -612,21 +646,23 @@ class DreamView {
       }
       this->group_brightness_known_ = true;
       bool matches = true;
-      for (size_t i = 0; i <= this->count_; ++i)
+      for (size_t i = 0; i <= this->count_; ++i) {
         if (this->sent_brightness_mask_ & (1U << i))
           matches &= data[3 + i] == this->sent_group_levels_[i];
-      if (step == Step::VERIFY_GROUP_BRIGHTNESS && !matches)
+      }
+      if (step == Step::VERIFY_GROUP_BRIGHTNESS && !matches) {
         this->fail();
-      else if (this->brightness_mode_tracking_)
+      } else if (this->brightness_mode_tracking_) {
         this->step_ = Step::READ_BRIGHTNESS_MODE;
-      else
+      } else {
         this->finish_();
+      }
     } else if (step == Step::WRITE_GROUP_BRIGHTNESS) {
       if (data[0] != 0x33 || data[1] != 0x60 || data[2] != 3)
         return false;
-      if (data[3] != 0)
+      if (data[3] != 0) {
         this->fail();
-      else {
+      } else {
         do {
           ++this->brightness_index_;
         } while (this->brightness_index_ <= this->count_ &&
@@ -637,9 +673,10 @@ class DreamView {
     } else if (step == Step::READ_BRIGHTNESS || step == Step::VERIFY_BRIGHTNESS) {
       if (data[0] != 0xAA || data[1] != 0x60 || data[2] != 3)
         return false;
-      for (size_t i = 0; i <= this->count_; ++i)
+      for (size_t i = 0; i <= this->count_; ++i) {
         if (data[3 + i] > 100)
           return false;
+      }
       if (!this->group_brightness_known_ ||
           !std::equal(data + 3, data + 4 + this->count_, this->group_levels_.begin())) {
         std::copy_n(data + 3, this->count_ + 1, this->group_levels_.begin());
@@ -654,7 +691,7 @@ class DreamView {
         } else {
           this->brightness_ = {1, true, uint8_t(this->count_), this->members_, {}};
           std::copy_n(data + 3, this->count_ + 1, this->brightness_.levels.begin());
-          this->brightness_storage_pending_ = true; // Durable recovery before dimming any member.
+          this->brightness_storage_pending_ = true;  // Durable recovery before dimming any member.
           this->brightness_restoring_ = false;
           this->brightness_index_ = 0;
           this->step_ = Step::WRITE_BRIGHTNESS;
@@ -679,21 +716,23 @@ class DreamView {
           }
         } else {
           this->brightness_applied_ = true;
-          if (this->queued_operation_ == Operation::DISABLE || this->queued_operation_ == Operation::REMOVE)
+          if (this->queued_operation_ == Operation::DISABLE || this->queued_operation_ == Operation::REMOVE) {
             this->finish_();
-          else
+          } else {
             this->step_ = Step::WRITE_PALETTE;
+          }
         }
       }
     } else if (step == Step::WRITE_BRIGHTNESS) {
       if (data[0] != 0x33 || data[1] != 0x60 || data[2] != 3)
         return false;
-      if (data[3] != 0)
+      if (data[3] != 0) {
         this->fail();
-      else if (++this->brightness_index_ > this->count_)
+      } else if (++this->brightness_index_ > this->count_) {
         this->step_ = Step::VERIFY_BRIGHTNESS;
-      else
+      } else {
         this->step_ = Step::WRITE_BRIGHTNESS;
+      }
     } else if (step == Step::WRITE_PALETTE) {
       if (data[0] != 0xA3 || data[1] != 0x51)
         return false;
@@ -703,10 +742,11 @@ class DreamView {
         this->finish_();
       } else {
         this->palette_ready_ = this->palette_ == this->sent_palette_ && this->palette_size_ == this->sent_palette_size_;
-        if (!this->palette_ready_)
+        if (!this->palette_ready_) {
           this->prepare_palette_();
-        else
+        } else {
           this->step_ = this->operation_ == Operation::ENABLE ? Step::ENABLE : Step::WRITE_MUSIC;
+        }
       }
     } else if (step == Step::WRITE_MUSIC) {
       if (data[0] != 0x33 || data[1] != 0x60 || data[2] != 2)
@@ -714,24 +754,26 @@ class DreamView {
       // The H6076 acknowledges an applied sensitivity edit while paused with 1.
       // The complete native programme is still read back and compared below.
       const bool paused_sensitivity = this->sensitivity_only_operation_() && !this->music_enabled_target_;
-      if (data[3] != 0 && !(paused_sensitivity && data[3] == 1))
+      const bool accepted = data[3] == 0 || (paused_sensitivity && data[3] == 1);
+      if (!accepted) {
         this->fail();
-      else
+      } else {
         this->step_ = Step::VERIFY_MUSIC;
+      }
     } else if (step == Step::READ_MUSIC || step == Step::VERIFY_MUSIC) {
-      if (data[0] != 0xAA || data[1] != 0x60 || data[2] != 2 || data[3] < 1 || data[3] > 3 ||
-          data[7] > 100)
+      if (data[0] != 0xAA || data[1] != 0x60 || data[2] != 2 || data[3] < 1 || data[3] > 3 || data[7] > 100)
         return false;
       std::copy(data + 3, data + 8, this->music_.begin());
-      this->music_known_ = this->music_[2] == 0 &&
-                           ((this->music_[0] == 1 && this->music_[1] < DREAMVIEW_LIGHTSHOW_COUNT) ||
-                            (this->music_[0] == 2 && this->music_[1] >= DREAMVIEW_CARNIVAL_FIRST &&
-                             this->music_[1] < DREAMVIEW_CARNIVAL_FIRST + DREAMVIEW_CARNIVAL_COUNT));
+      this->music_known_ =
+          this->music_[2] == 0 && ((this->music_[0] == 1 && this->music_[1] < DREAMVIEW_LIGHTSHOW_COUNT) ||
+                                   (this->music_[0] == 2 && this->music_[1] >= DREAMVIEW_CARNIVAL_FIRST &&
+                                    this->music_[1] < DREAMVIEW_CARNIVAL_FIRST + DREAMVIEW_CARNIVAL_COUNT));
       if (step == Step::VERIFY_MUSIC) {
-        if (this->music_ != this->music_target_)
+        if (this->music_ != this->music_target_) {
           this->fail();
-        else
+        } else {
           this->step_ = Step::VERIFY_MUSIC_ENABLED;
+        }
       } else if (this->operation_ == Operation::MUSIC &&
                  (this->queued_operation_ == Operation::NONE || this->queued_operation_ == Operation::MUSIC)) {
         if (!this->music_known_ && !this->music_effect_change_target_) {
@@ -742,9 +784,9 @@ class DreamView {
           if (this->music_effect_change_target_) {
             const bool carnival = this->music_effect_target_ >= DREAMVIEW_LIGHTSHOW_COUNT;
             this->music_target_[0] = carnival ? 2 : 1;
-            this->music_target_[1] = carnival ? this->music_effect_target_ - DREAMVIEW_LIGHTSHOW_COUNT +
-                                                   DREAMVIEW_CARNIVAL_FIRST
-                                             : this->music_effect_target_;
+            this->music_target_[1] =
+                carnival ? this->music_effect_target_ - DREAMVIEW_LIGHTSHOW_COUNT + DREAMVIEW_CARNIVAL_FIRST
+                         : this->music_effect_target_;
             this->music_target_[2] = 0;
           }
           if (this->music_variant_change_target_)
@@ -753,10 +795,11 @@ class DreamView {
             this->music_target_[4] = this->music_sensitivity_target_;
           if (!this->music_effect_change_target_ &&
               ((this->music_sensitivity_change_target_ && !this->music_variant_change_target_) ||
-               (this->music_variant_change_target_ && !this->palette_edit_pending_)))
+               (this->music_variant_change_target_ && !this->palette_edit_pending_))) {
             this->step_ = Step::WRITE_MUSIC;
-          else
+          } else {
             this->prepare_palette_();
+          }
         }
       } else {
         this->finish_palette_operation_();
@@ -775,13 +818,15 @@ class DreamView {
       if (data[3] != 0) {
         this->fail();
       } else {
-        this->step_ = step == Step::REMOVE ? Step::VERIFY_REMOVED
-                     : step == Step::ENABLE ? Step::VERIFY_ENABLED : Step::VERIFY_DISABLED;
+        this->step_ = step == Step::REMOVE   ? Step::VERIFY_REMOVED
+                      : step == Step::ENABLE ? Step::VERIFY_ENABLED
+                                             : Step::VERIFY_DISABLED;
       }
     } else {
-      const uint8_t sub = (step == Step::READ_CONFIG || step == Step::READ_STORED_CONFIG) ? 6
-                          : (step == Step::READ_MEMBERS || step == Step::VERIFY_REMOVED ||
-                             step == Step::VERIFY_DISCONNECTED) ? 5 : 1;
+      const uint8_t sub =
+          (step == Step::READ_CONFIG || step == Step::READ_STORED_CONFIG)                                     ? 6
+          : (step == Step::READ_MEMBERS || step == Step::VERIFY_REMOVED || step == Step::VERIFY_DISCONNECTED) ? 5
+                                                                                                              : 1;
       if (data[0] != 0xAA || data[1] != 0x60 || data[2] != sub)
         return false;
       if (sub == 6) {
@@ -792,8 +837,8 @@ class DreamView {
           // An app-managed profile explicitly mirrors the native slot order.
           this->group_uploaded_ = data[3] == 1;
           if (this->startup_pending_ && this->group_uploaded_ && this->enabled_ && this->palette_size_ != 0 &&
-              !this->brightness_.valid &&
-              this->startup_palette_captured_ && this->startup_palette_generation_ == this->palette_generation_) {
+              !this->brightness_.valid && this->startup_palette_captured_ &&
+              this->startup_palette_generation_ == this->palette_generation_) {
             // The FR keeps its output, palette and programme through an ESP
             // restart. A matching receipt is not permission to replay them.
             this->palette_ready_ = true;
@@ -809,9 +854,10 @@ class DreamView {
           this->finish_();
         }
       } else if (sub == 5) {
-        for (size_t i = 0; i < 5; ++i)
+        for (size_t i = 0; i < 5; ++i) {
           if (data[3 + i] > 2)
             return false;
+        }
         std::copy(data + 3, data + 8, this->connections_.begin());
         this->members_known_ = true;
         if (step == Step::VERIFY_DISCONNECTED) {
@@ -819,10 +865,11 @@ class DreamView {
           // local modes blocked until every native slot has disconnected.
           if (this->members_connected_())
             return false;
-          if (this->brightness_.valid)
+          if (this->brightness_.valid) {
             this->restore_brightness_(Step::IDLE);
-          else
+          } else {
             this->finish_();
+          }
         } else if (step == Step::VERIFY_REMOVED) {
           if (std::any_of(this->connections_.begin(), this->connections_.end(), [](uint8_t v) { return v != 0; })) {
             return false;  // Let the existing bounded query retry wait for disconnection.
@@ -841,13 +888,14 @@ class DreamView {
             this->waiting_for_members_ = false;
             this->error_ = false;
           }
-          if (this->sensitivity_only_operation_())
+          if (this->sensitivity_only_operation_()) {
             this->finish_();
-          else if (this->music_tracking_ &&
-                   (this->operation_ == Operation::NONE || this->operation_ == Operation::ENABLE))
+          } else if (this->music_tracking_ &&
+                     (this->operation_ == Operation::NONE || this->operation_ == Operation::ENABLE)) {
             this->step_ = Step::READ_MUSIC;
-          else
+          } else {
             this->finish_palette_operation_();
+          }
         }
       } else {
         if (data[3] > 1 || data[4] > 1)
@@ -863,7 +911,8 @@ class DreamView {
           } else {
             this->waiting_for_members_ = false;
             this->step_ = (this->operation_ == Operation::CREATE || this->operation_ == Operation::REMOVE)
-                              ? Step::REMOVE : Step::VERIFY_DISCONNECTED;
+                              ? Step::REMOVE
+                              : Step::VERIFY_DISCONNECTED;
             if (this->brightness_.valid && this->step_ == Step::REMOVE)
               this->restore_brightness_(this->step_);
           }
@@ -889,8 +938,8 @@ class DreamView {
       this->group_uploaded_ = false;
     this->enabled_known_ = this->members_known_ = false;
     this->music_known_ = false;
-    this->queued_music_effect_change_ = this->queued_music_variant_change_ =
-        this->queued_music_sensitivity_change_ = false;
+    this->queued_music_effect_change_ = this->queued_music_variant_change_ = this->queued_music_sensitivity_change_ =
+        false;
     this->group_brightness_pending_ = this->group_brightness_known_ = false;
     this->brightness_mode_known_ = this->brightness_mode_pending_ = false;
     this->startup_pending_ = this->storage_pending_ = this->brightness_storage_pending_ = false;
@@ -906,12 +955,12 @@ class DreamView {
   }
 
  protected:
-  static bool interrupts_group_control_(Operation op) {
+  static bool interrupts_group_control(Operation op) {
     return op == Operation::CREATE || op == Operation::DISABLE || op == Operation::REMOVE;
   }
   bool accepts_control_(bool power_paused) const {
     return this->brightness_control_available(power_paused) && !this->startup_pending_ &&
-           !interrupts_group_control_(this->operation_) && !interrupts_group_control_(this->queued_operation_);
+           !interrupts_group_control(this->operation_) && !interrupts_group_control(this->queued_operation_);
   }
   bool members_connected_() const {
     return std::any_of(this->connections_.begin(), this->connections_.end(),
@@ -946,10 +995,11 @@ class DreamView {
         return;
       }
     }
-    if (this->operation_ == Operation::NONE && this->group_brightness_tracking_)
+    if (this->operation_ == Operation::NONE && this->group_brightness_tracking_) {
       this->step_ = Step::READ_GROUP_BRIGHTNESS;
-    else
+    } else {
       this->finish_();
+    }
   }
   void store_(DreamViewStoredState state) {
     this->stored_ = {1, state, uint8_t(this->count_), this->members_};

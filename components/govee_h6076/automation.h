@@ -12,8 +12,9 @@ template<typename... Ts> class StartSleepAction final : public Action<Ts...> {
   explicit StartSleepAction(GoveeLight *parent) : parent_(parent) {}
   TEMPLATABLE_VALUE(int, minutes)
   void play(const Ts &...x) override {
-    if (!this->parent_->start_native_sleep(this->minutes_.value(x...)))
+    if (!this->parent_->start_native_sleep(this->minutes_.value(x...))) {
       ESP_LOGW("govee_h6076", "Sleep mode rejected: check the state, duration, and minimum brightness");
+    }
   }
 
  protected:

@@ -110,8 +110,8 @@ inline std::array<uint32_t, 7> render_copper_glow(uint32_t elapsed_ms) {
     const double age = since_onset / tongue.lifetime;
     if (age >= 1.0)
       continue;
-    embers[count++] = {-.13 + (tongue.height + .13) * smooth(age), tongue.radius,
-                       .82 * window(age, .27, .49), .25 * window(age, .45, .35), tongue.color};
+    embers[count++] = {-.13 + (tongue.height + .13) * smooth(age), tongue.radius, .82 * window(age, .27, .49),
+                       .25 * window(age, .45, .35), tongue.color};
   }
   return render_zones([&](double position) {
     const uint32_t base = tint(rgb(42, 13, 5), rgb(21, 7, 5), position);
@@ -120,8 +120,8 @@ inline std::array<uint32_t, 7> render_copper_glow(uint32_t elapsed_ms) {
     for (size_t i = 0; i < count; ++i) {
       const auto &ember = embers[i];
       const double offset = position - ember.center;
-      const double energy = ember.flame * lobe(offset, ember.radius) +
-                            ember.wake * lobe(offset + .19, ember.radius + .08);
+      const double energy =
+          ember.flame * lobe(offset, ember.radius) + ember.wake * lobe(offset + .19, ember.radius + .08);
       for (size_t ch = 0; ch < SHIFTS.size(); ++ch)
         unlit[ch] *= 1.0 - energy * channel(ember.color, SHIFTS[ch]) / 255.0;
     }

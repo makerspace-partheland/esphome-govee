@@ -129,64 +129,6 @@ light:
       initial_value: 99
     effects:
       - govee_h6076_music:
-          name: "Music - Changing color areas"
-          govee_h6076_id: fr_light_output
-          mode: custom
-          custom_action_type: 4
-          custom_spot_length: 4
-          custom_brightness_min: 20
-          custom_brightness_max: 100
-      - govee_h6076_music:
-          name: "Music - Changing color regions"
-          govee_h6076_id: fr_light_output
-          mode: custom
-          custom_action_type: 6
-          custom_spot_length: 4
-          custom_brightness_min: 20
-          custom_brightness_max: 100
-      - govee_h6076_music:
-          name: "Music - Changing light blocks"
-          govee_h6076_id: fr_light_output
-          mode: custom
-          custom_action_type: 2
-          custom_spot_length: 4
-          custom_brightness_min: 20
-          custom_brightness_max: 100
-      - govee_h6076_music:
-          name: "Music - Color areas with gaps"
-          govee_h6076_id: fr_light_output
-          mode: custom
-          custom_action_type: 3
-          custom_spot_length: 4
-          custom_brightness_min: 20
-          custom_brightness_max: 100
-      - govee_h6076_music:
-          name: "Music - Cycling colors"
-          govee_h6076_id: fr_light_output
-          mode: custom
-          custom_action_type: 1
-          custom_spot_length: 4
-          custom_color_distribution: blocks
-          custom_color_change: timed
-          custom_color_order: sequential
-      - govee_h6076_music:
-          name: "Music - Distributed light blocks"
-          govee_h6076_id: fr_light_output
-          mode: custom
-          custom_action_type: 5
-          custom_spot_length: 4
-          custom_brightness_min: 20
-          custom_brightness_max: 100
-      - govee_h6076_music:
-          name: "Music - Random colors"
-          govee_h6076_id: fr_light_output
-          mode: custom
-          custom_action_type: 1
-          custom_spot_length: 4
-          custom_color_distribution: blocks
-          custom_color_change: timed
-          custom_color_order: random
-      - govee_h6076_music:
           name: Music - Rhythm
           govee_h6076_id: fr_light_output
           mode: rhythm
@@ -210,6 +152,64 @@ light:
           custom_direction: reverse
           custom_idle_brightness: 0
           custom_decay_speed: 1
+      - govee_h6076_music:
+          name: "Music - Cycling colors"
+          govee_h6076_id: fr_light_output
+          mode: custom
+          custom_action_type: 1
+          custom_spot_length: 4
+          custom_color_distribution: blocks
+          custom_color_change: timed
+          custom_color_order: sequential
+      - govee_h6076_music:
+          name: "Music - Random colors"
+          govee_h6076_id: fr_light_output
+          mode: custom
+          custom_action_type: 1
+          custom_spot_length: 4
+          custom_color_distribution: blocks
+          custom_color_change: timed
+          custom_color_order: random
+      - govee_h6076_music:
+          name: "Music - Changing light blocks"
+          govee_h6076_id: fr_light_output
+          mode: custom
+          custom_action_type: 2
+          custom_spot_length: 4
+          custom_brightness_min: 20
+          custom_brightness_max: 100
+      - govee_h6076_music:
+          name: "Music - Distributed light blocks"
+          govee_h6076_id: fr_light_output
+          mode: custom
+          custom_action_type: 5
+          custom_spot_length: 4
+          custom_brightness_min: 20
+          custom_brightness_max: 100
+      - govee_h6076_music:
+          name: "Music - Color areas with gaps"
+          govee_h6076_id: fr_light_output
+          mode: custom
+          custom_action_type: 3
+          custom_spot_length: 4
+          custom_brightness_min: 20
+          custom_brightness_max: 100
+      - govee_h6076_music:
+          name: "Music - Changing color areas"
+          govee_h6076_id: fr_light_output
+          mode: custom
+          custom_action_type: 4
+          custom_spot_length: 4
+          custom_brightness_min: 20
+          custom_brightness_max: 100
+      - govee_h6076_music:
+          name: "Music - Changing color regions"
+          govee_h6076_id: fr_light_output
+          mode: custom
+          custom_action_type: 6
+          custom_spot_length: 4
+          custom_brightness_min: 20
+          custom_brightness_max: 100
       - govee_h6076_scene:
           name: Scene - Rainbow
           govee_h6076_id: fr_light_output

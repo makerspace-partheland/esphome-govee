@@ -84,10 +84,11 @@ class DreamViewStatusAuth {
     this->configured_ = std::any_of(key.begin(), key.end(), [](uint8_t byte) { return byte != 0; });
     constexpr uint8_t domain[] = "DreamView stored binding v2";
     std::array<uint8_t, STATUS_TAG> digest;
-    if (this->tag_(domain, sizeof(domain) - 1, digest.data()))
+    if (this->tag_(domain, sizeof(domain) - 1, digest.data())) {
       std::copy_n(digest.begin(), this->key_id_.size(), this->key_id_.begin());
-    else
+    } else {
       this->configured_ = false;
+    }
   }
   bool configured() const { return this->configured_; }
   const std::array<uint8_t, 16> &key_id() const { return this->key_id_; }
@@ -100,8 +101,8 @@ class DreamViewStatusAuth {
     return true;
   }
   bool verify(const uint8_t *data, size_t length, StatusMessage kind) const {
-    if (length < STATUS_PREFIX + STATUS_TAG || length > DreamViewStatusPacket{}.bytes.size() ||
-        data[0] != 'G' || data[1] != 'D' || data[2] != 'V' || data[3] != static_cast<uint8_t>(kind))
+    if (length < STATUS_PREFIX + STATUS_TAG || length > DreamViewStatusPacket{}.bytes.size() || data[0] != 'G' ||
+        data[1] != 'D' || data[2] != 'V' || data[3] != static_cast<uint8_t>(kind))
       return false;
     const size_t body_size = length - STATUS_TAG;
     std::array<uint8_t, STATUS_TAG> expected;
@@ -115,7 +116,7 @@ class DreamViewStatusAuth {
   }
 
  protected:
-  bool tag_(const uint8_t *data, size_t size, uint8_t *out) const {
+  bool tag_(const uint8_t *data, size_t data_len, uint8_t *out) const {
     if (!this->configured_)
       return false;
 #if defined(ESP_IDF_VERSION_MAJOR) && ESP_IDF_VERSION_MAJOR >= 6
@@ -129,7 +130,7 @@ class DreamViewStatusAuth {
     if (imported != PSA_SUCCESS)
       return false;
     size_t written = 0;
-    const auto result = psa_mac_compute(id, PSA_ALG_HMAC(PSA_ALG_SHA_256), data, size, out, STATUS_TAG, &written);
+    const auto result = psa_mac_compute(id, PSA_ALG_HMAC(PSA_ALG_SHA_256), data, data_len, out, STATUS_TAG, &written);
     psa_destroy_key(id);
     return result == PSA_SUCCESS && written == STATUS_TAG;
 #elif defined(USE_LIBRETINY_VARIANT_RTL8720C)
@@ -141,27 +142,27 @@ class DreamViewStatusAuth {
       for (size_t i = 0; i < this->key_.size(); ++i)
         pad[i] ^= this->key_[i];
       crypto_hash_sha256_state state;
-      const bool ok = crypto_hash_sha256_init(&state) == 0 &&
-                      crypto_hash_sha256_update(&state, pad.data(), pad.size()) == 0 &&
-                      crypto_hash_sha256_update(&state, message, length) == 0 &&
-                      crypto_hash_sha256_final(&state, digest) == 0;
+      const bool ok =
+          crypto_hash_sha256_init(&state) == 0 && crypto_hash_sha256_update(&state, pad.data(), pad.size()) == 0 &&
+          crypto_hash_sha256_update(&state, message, length) == 0 && crypto_hash_sha256_final(&state, digest) == 0;
       sodium_memzero(pad.data(), pad.size());
       sodium_memzero(&state, sizeof(state));
       return ok;
     };
     std::array<uint8_t, crypto_hash_sha256_BYTES> inner;
     static_assert(crypto_hash_sha256_BYTES == STATUS_TAG);
-    const bool ok = hash_with_pad(0x36, data, size, inner.data()) &&
-                    hash_with_pad(0x5C, inner.data(), inner.size(), out);
+    const bool ok =
+        hash_with_pad(0x36, data, data_len, inner.data()) && hash_with_pad(0x5C, inner.data(), inner.size(), out);
     sodium_memzero(inner.data(), inner.size());
     return ok;
 #elif defined(USE_ESP32) || defined(USE_LIBRETINY)
     const auto *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-    return md != nullptr && mbedtls_md_hmac(md, this->key_.data(), this->key_.size(), data, size, out) == 0;
+    return md != nullptr && mbedtls_md_hmac(md, this->key_.data(), this->key_.size(), data, data_len, out) == 0;
 #else
     size_t written = 0;
-    return EVP_Q_mac(nullptr, "HMAC", nullptr, "SHA256", nullptr, this->key_.data(), this->key_.size(),
-                     data, size, out, STATUS_TAG, &written) != nullptr && written == STATUS_TAG;
+    return EVP_Q_mac(nullptr, "HMAC", nullptr, "SHA256", nullptr, this->key_.data(), this->key_.size(), data, data_len,
+                     out, STATUS_TAG, &written) != nullptr &&
+           written == STATUS_TAG;
 #endif
   }
   DreamViewStatusKey key_{};
@@ -176,7 +177,7 @@ class DreamViewStatusMaster {
     return !this->active_ || this->flags_ != flags || now - this->offered_at_ >= DREAMVIEW_OFFER_INTERVAL_MS;
   }
   DreamViewStatusPacket offer(const DreamViewStatusAuth &auth, const FrAddress &master, const DreamViewNonce &nonce,
-                             uint8_t flags, const StatusMembers &members, size_t count, uint32_t now) {
+                              uint8_t flags, const StatusMembers &members, size_t count, uint32_t now) {
     DreamViewStatusPacket packet;
     this->active_ = false;
     if (!valid_fr_address(master) || count > members.size() || (flags >> 1) >= (1U << count) ||
@@ -201,15 +202,15 @@ class DreamViewStatusMaster {
   }
   DreamViewStatusPacket answer(const DreamViewStatusAuth &auth, const uint8_t *data, size_t size, uint32_t now) {
     DreamViewStatusPacket reply;
-    if (!this->active_ || now - this->offered_at_ >= DREAMVIEW_OFFER_INTERVAL_MS ||
-        size != STATUS_PROOF + STATUS_TAG || !auth.verify(data, size, StatusMessage::REQUEST) ||
+    if (!this->active_ || now - this->offered_at_ >= DREAMVIEW_OFFER_INTERVAL_MS || size != STATUS_PROOF + STATUS_TAG ||
+        !auth.verify(data, size, StatusMessage::REQUEST) ||
         !std::equal(data + 4, data + STATUS_PREFIX, this->offer_.bytes.begin() + 4))
       return reply;
     FrAddress peer;
     std::copy_n(data + STATUS_PREFIX, peer.size(), peer.begin());
-    const auto end = this->answered_.begin() + this->answered_count_;
+    const auto *end = this->answered_.cbegin() + this->answered_count_;
     if (!valid_fr_address(peer) || this->answered_count_ == this->answered_.size() ||
-        std::find(this->answered_.begin(), end, peer) != end)
+        std::find(this->answered_.cbegin(), end, peer) != end)
       return reply;
     std::copy_n(data, STATUS_PROOF, reply.bytes.begin());
     reply.bytes[3] = static_cast<uint8_t>(StatusMessage::CONFIRM);
@@ -251,8 +252,7 @@ class DreamViewParticipant {
   }
   bool restore(const DreamViewStoredParticipant &stored, const DreamViewStatusAuth &auth) {
     if (!auth.configured() || !this->address_known_ || stored.version != 2 || stored.key_id != auth.key_id() ||
-        stored.own != this->address_ ||
-        !valid_fr_address(stored.master) || stored.master == this->address_)
+        stored.own != this->address_ || !valid_fr_address(stored.master) || stored.master == this->address_)
       return false;
     this->key_id_ = stored.key_id;
     this->master_ = stored.master;
@@ -261,17 +261,19 @@ class DreamViewParticipant {
     return true;
   }
   bool assigned() const { return this->assigned_; }
-  DreamViewStoredParticipant stored() const { return {2, this->selected_, this->address_, this->master_, this->key_id_}; }
+  DreamViewStoredParticipant stored() const {
+    return {2, this->selected_, this->address_, this->master_, this->key_id_};
+  }
   template<typename NextNonce>
   DreamViewStatusPacket request(const DreamViewStatusAuth &auth, const uint8_t *data, size_t size, uint32_t now,
-                               NextNonce next_nonce) {
+                                NextNonce next_nonce) {
     DreamViewStatusPacket packet;
     if (!this->address_known_ || size < STATUS_PREFIX + 2 + STATUS_TAG ||
         !auth.verify(data, size, StatusMessage::OFFER))
       return packet;
     const uint8_t count = data[STATUS_PREFIX + 1], flags = data[STATUS_PREFIX];
-    if (count > 5 || size != STATUS_PREFIX + 2 + count * 6 + STATUS_TAG ||
-        (flags >> 1) >= (1U << count) || ((flags & 1) == 0 && flags != 0))
+    if (count > 5 || size != STATUS_PREFIX + 2 + count * 6 + STATUS_TAG || (flags >> 1) >= (1U << count) ||
+        ((flags & 1) == 0 && flags != 0))
       return packet;
     FrAddress master;
     std::copy_n(data + 4, master.size(), master.begin());

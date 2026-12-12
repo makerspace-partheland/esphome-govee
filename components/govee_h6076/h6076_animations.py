@@ -29,7 +29,19 @@ def _layer(
     colors = b"".join(color.to_bytes(3, "big") for color in palette)
     # Each layer has one brightness envelope: maximum, minimum, order, speed and two hold times.
     record = (
-        bytes((area_byte, *selection, brightness_type, 1, *envelope, distribution, color_speed, 0, len(palette)))
+        bytes(
+            (
+                area_byte,
+                *selection,
+                brightness_type,
+                1,
+                *envelope,
+                distribution,
+                color_speed,
+                0,
+                len(palette),
+            )
+        )
         + colors
         + bytes((*internal_motion, *travel, priority))
     )
@@ -57,12 +69,21 @@ def _pulse(index: int, peak: int, rise: float, fall: float) -> float:
 
 
 def _field(
-    palette: tuple[int, ...], area: tuple[int, int], order: int, maximum: int, minimum: int, speed: int
+    palette: tuple[int, ...],
+    area: tuple[int, int],
+    order: int,
+    maximum: int,
+    minimum: int,
+    speed: int,
 ) -> bytes:
     # The brightness gradient stays on the same LEDs while the controller interpolates the color of the field.
     return _layer(
-        palette, area=area, brightness_type=2, envelope=(maximum, minimum, order, 0, 0, 0),
-        distribution=0, color_speed=speed,
+        palette,
+        area=area,
+        brightness_type=2,
+        envelope=(maximum, minimum, order, 0, 0, 0),
+        distribution=0,
+        color_speed=speed,
     )
 
 
@@ -75,7 +96,9 @@ def _tidal_drift() -> tuple[bytes, ...]:
         ((1, 5), 3, 0.30, 0x19444F, 0x9CC3A7, 173),
         ((3, 4), 2, 0.55, 0x203D45, 0xDCB58C, 164),
     ):
-        palette = tuple(_tint(shadow, lit, _ease((height - threshold) / 0.50)) for height in heights)
+        palette = tuple(
+            _tint(shadow, lit, _ease((height - threshold) / 0.50)) for height in heights
+        )
         fields.append(_field(palette, area, order, maximum, 43, 230))
     return tuple(fields)
 
@@ -87,7 +110,9 @@ def _copper_glow() -> tuple[bytes, ...]:
         ((2, 4), 4, 3.1, 8.0, 0x6E2D0D, 0xF1A147, 243),
         ((4, 3), 6, 4.1, 7.3, 0x722A0B, 0xDB7D30, 239),
     ):
-        palette = tuple(_tint(shade, hot, _pulse(index, center, rise, decay)) for index in range(13))
+        palette = tuple(
+            _tint(shade, hot, _pulse(index, center, rise, decay)) for index in range(13)
+        )
         fields.append(_field(palette, area, 3, 189, 68, speed))
     return tuple(fields)
 
@@ -97,7 +122,7 @@ def _rim_light() -> tuple[bytes, ...]:
     position = tuple((1 - cos(2 * pi * index / 13)) / 2 for index in range(13))
     lower = tuple(_tint(0x12212A, 0xBDCCA1, (1 - x) ** 2) for x in position)
     middle = tuple(_tint(0x251C39, 0xC5D79D, 4 * x * (1 - x)) for x in position)
-    upper = tuple(_tint(0x191F33, 0xBCCCAE, x ** 2) for x in position)
+    upper = tuple(_tint(0x191F33, 0xBCCCAE, x**2) for x in position)
     return (
         _field(lower, (0, 4), 0, 181, 9, 241),
         _field(middle, (1, 5), 3, 175, 8, 241),

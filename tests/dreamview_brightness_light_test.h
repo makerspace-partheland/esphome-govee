@@ -14,13 +14,17 @@ inline void run_dreamview_brightness_light_tests() {
   using namespace esphome;
   using namespace esphome::govee_h6076;
   const auto check = [](bool ok, const char *message) {
-    if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
+    if (!ok) {
+      std::fprintf(stderr, "FAIL: %s\n", message);
+      std::exit(1);
+    }
   };
   GoveeLight parent;
   light::LightState lamp(&parent);
   lamp.set_save_enabled(false);
   lamp.set_default_transition_length(0);
-  lamp.call(); lamp.call();
+  lamp.call();
+  lamp.call();
   lamp.turn_on().set_rgb(1, 0.5f, 0.05f).set_brightness(0.14f).perform();
   auto &controller = parent.controller_;
   controller.begin(0);
@@ -102,7 +106,7 @@ inline void run_dreamview_brightness_light_tests() {
   parent.service_dreamview_brightness_();
   lamp.turn_on().set_brightness(0.4f).perform();
   check(parent.group_brightness_pending_ && parent.pending_group_brightness_ == 40 &&
-        controller.requested_brightness() == 40,
+            controller.requested_brightness() == 40,
         "a shared main-light edit must request both master and participant gains");
   parent.group_brightness_pending_ = false;
   group.same_brightness_ = false;
@@ -116,7 +120,8 @@ inline void run_dreamview_brightness_light_tests() {
   light::LightState white_state(&white_parent);
   white_state.set_save_enabled(false);
   white_state.set_default_transition_length(0);
-  white_state.call(); white_state.call();
+  white_state.call();
+  white_state.call();
   white_parent.set_dreamview_enabled(true);
   auto &white_group = white_parent.controller_.dreamview();
   white_group.enabled_known_ = white_group.enabled_ = white_group.brightness_mode_known_ = true;
@@ -124,8 +129,8 @@ inline void run_dreamview_brightness_light_tests() {
   const uint8_t white_status[]{0, 0, 1, 100, 0, 0, 0, 0, 0, 0, 0, 0x08, 0x98};
   white_parent.controller_.receive(0xC1, white_status, sizeof(white_status), 500);
   white_state.turn_on().set_color_mode(light::ColorMode::WHITE).set_white(0.5f).set_brightness(0.4f).perform();
-  check(white_parent.controller_.requested_brightness() == 20 &&
-        white_parent.group_brightness_pending_ && white_parent.pending_group_brightness_ == 20,
+  check(white_parent.controller_.requested_brightness() == 20 && white_parent.group_brightness_pending_ &&
+            white_parent.pending_group_brightness_ == 20,
         "white channel intensity must be included in both shared brightness targets");
   std::puts("Real ESPHome LightState DreamView brightness publication passed");
   std::exit(0);

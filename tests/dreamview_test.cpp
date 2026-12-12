@@ -27,8 +27,8 @@ std::vector<uint8_t> pt_frame(std::initializer_list<uint8_t> fields) {
 
 std::vector<uint8_t> uart_frame(uint8_t command, const std::vector<uint8_t> &payload) {
   const uint32_t length = payload.size();
-  std::vector<uint8_t> frame{0x55, 1, uint8_t(length), uint8_t(length >> 8), uint8_t(length >> 16),
-                             uint8_t(length >> 24), command};
+  std::vector<uint8_t> frame{
+      0x55, 1, uint8_t(length), uint8_t(length >> 8), uint8_t(length >> 16), uint8_t(length >> 24), command};
   frame.insert(frame.end(), payload.begin(), payload.end());
   uint8_t sum = 0;
   for (auto byte : frame)
@@ -45,8 +45,8 @@ void check_packet(const Packet &actual, uint8_t command, const std::vector<uint8
   CHECK(actual.size == expected.size());
   const auto mismatch = std::mismatch(expected.begin(), expected.end(), actual.bytes.begin());
   if (mismatch.first != expected.end())
-    std::cerr << "Packet byte " << (mismatch.first - expected.begin()) << ": expected "
-              << unsigned(*mismatch.first) << ", got " << unsigned(*mismatch.second) << "\n";
+    std::cerr << "Packet byte " << (mismatch.first - expected.begin()) << ": expected " << unsigned(*mismatch.first)
+              << ", got " << unsigned(*mismatch.second) << "\n";
   CHECK(mismatch.first == expected.end());
 }
 
@@ -64,9 +64,7 @@ std::vector<uint8_t> rainbow_payload() {
 const DreamViewMembers MEMBERS{{{0x02, 0x12, 0x34, 0x56, 0x78, 0x9A}, {0x02, 0x12, 0x34, 0x56, 0x78, 0x9B}}};
 
 // The DreamView lifecycle only needs a valid synthetic power and color report.
-std::vector<uint8_t> lamp_status(bool on) {
-  return {0, 0, uint8_t(on), 100, 0, 0, 0, 0, 173, 67, 41, 0, 0};
-}
+std::vector<uint8_t> lamp_status(bool on) { return {0, 0, uint8_t(on), 100, 0, 0, 0, 0, 173, 67, 41, 0, 0}; }
 
 using Op = DreamView::Operation;
 struct Harness {
@@ -178,7 +176,8 @@ struct Harness {
     enable();
   }
   void boot() {
-    tick(); power(false);
+    tick();
+    power(false);
     exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
     exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 0});
     tick();
@@ -200,7 +199,7 @@ struct Harness {
     CHECK(std::string(c.dreamview().status()) == "configured");
   }
   void enable() {
-    c.sync_static_mode(); // Off-state deferred static restore used to kill native activation.
+    c.sync_static_mode();  // Off-state deferred static restore used to kill native activation.
     CHECK(c.request_dreamview(Op::ENABLE, now));
     expect_payload(0x86, {1});
     power(true);
@@ -211,8 +210,11 @@ struct Harness {
     exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
     CHECK(c.dreamview().connected());
     c.sync_static_mode();
-    const auto n = sent.size(); tick(); power(true); tick();
-    CHECK(sent.size() == n); // No unsolicited static color ends DreamView.
+    const auto n = sent.size();
+    tick();
+    power(true);
+    tick();
+    CHECK(sent.size() == n);  // No unsolicited static color ends DreamView.
   }
 };
 
@@ -228,7 +230,8 @@ void prepare_sleep_support(Harness &h) {
 
 void music_effect_preserves_group() {
   // Native DreamView type-1 programs are independent of ordinary lamp effects.
-  Harness group; group.connect_group();
+  Harness group;
+  group.connect_group();
   group.c.dreamview().enable_music_control();
   CHECK(!group.c.request_dreamview_music(22, group.now));
   CHECK(group.c.request_dreamview_music(11, group.now));
@@ -247,7 +250,9 @@ void music_effect_preserves_group() {
 
 void carnival_selection_maps_type_and_selector() {
   for (uint8_t index = 12; index < 22; ++index) {
-    Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
+    Harness h;
+    h.connect_group();
+    h.c.dreamview().enable_music_control();
     CHECK(h.c.request_dreamview_music(index, h.now));
     h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 5, 0, 1, 72});
     h.confirm_palette();
@@ -260,8 +265,10 @@ void carnival_selection_maps_type_and_selector() {
 }
 
 void carnival_variant_preserves_program_sensitivity_and_palette() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
-  CHECK(!h.c.request_dreamview_music_variant(1, h.now)); // No guessed program before native readback.
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
+  CHECK(!h.c.request_dreamview_music_variant(1, h.now));  // No guessed program before native readback.
   h.now += 5000;
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
@@ -270,7 +277,9 @@ void carnival_variant_preserves_program_sensitivity_and_palette() {
   CHECK(!h.c.request_dreamview_music_variant(2, h.now));
   for (uint8_t variant : {0, 1}) {
     if (variant == 1) {
-      h.tick(15001); check_packet(h.sent.back(), 0x82, {}); h.power(true);
+      h.tick(15001);
+      check_packet(h.sent.back(), 0x82, {});
+      h.power(true);
       h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
       h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
       h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x24, 0, 0, 67});
@@ -286,7 +295,9 @@ void carnival_variant_preserves_program_sensitivity_and_palette() {
 }
 
 void queued_effect_and_variant_are_merged_without_loss() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
   CHECK(h.c.request_dreamview_music(12, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 4, 0, 1, 72});
   h.confirm_palette();
@@ -296,7 +307,8 @@ void queued_effect_and_variant_are_merged_without_loss() {
   CHECK(h.c.request_dreamview_music(21, h.now));
   CHECK(h.c.request_dreamview_music_sensitivity(20, h.now));
   CHECK(h.c.request_dreamview_music_sensitivity(100, h.now));
-  h.reply({0x33, 0x60, 2, 0}); h.confirm_music_effect(0x20, 1, 72, 2);
+  h.reply({0x33, 0x60, 2, 0});
+  h.confirm_music_effect(0x20, 1, 72, 2);
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x20, 0, 1, 72});
   h.confirm_palette();
   h.expect_music_update(0x29, 0, 100, 2);
@@ -309,15 +321,22 @@ void queued_effect_and_variant_are_merged_without_loss() {
 }
 
 void palette_reapply_preserves_carnival_and_native_variant() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
   h.now += 5000;
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x23, 0, 3, 44});
-  auto colors = RAINBOW; colors[0] = 254; h.c.set_palette(colors);
+  auto colors = RAINBOW;
+  colors[0] = 254;
+  h.c.set_palette(colors);
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x23, 0, 3, 44});
-  auto palette = rainbow_payload(); palette[6] = 254; palette[19] ^= 1;
-  h.expect_payload(0x83, palette); h.reply({0xA3, 0x51, 0});
+  auto palette = rainbow_payload();
+  palette[6] = 254;
+  palette[19] ^= 1;
+  h.expect_payload(0x83, palette);
+  h.reply({0xA3, 0x51, 0});
   h.expect_music_update(0x23, 3, 44, 2);
   CHECK(h.c.dreamview().music_effect() == 15);
   CHECK(h.c.dreamview().connected());
@@ -325,21 +344,28 @@ void palette_reapply_preserves_carnival_and_native_variant() {
 
 void unknown_native_music_never_becomes_a_named_selection() {
   for (const auto &fields : {std::array<uint8_t, 3>{2, 0x1F, 0}, {2, 0x2A, 0}, {2, 0x20, 1}, {3, 0, 0}}) {
-    Harness h; h.connect_group(); h.c.dreamview().enable_music_control(); h.now += 5000;
+    Harness h;
+    h.connect_group();
+    h.c.dreamview().enable_music_control();
+    h.now += 5000;
     h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
     h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
     h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, fields[0], fields[1], fields[2], 0, 100});
     CHECK(!h.c.dreamview().music_known());
     CHECK(!h.c.request_dreamview_music_variant(1, h.now));
-    const auto before = h.sent.size(); h.tick();
+    const auto before = h.sent.size();
+    h.tick();
     for (size_t i = before; i < h.sent.size(); ++i)
-      CHECK(h.sent[i].bytes[6] == 0x82); // A periodic state read is allowed; no native mode write is.
+      CHECK(h.sent[i].bytes[6] == 0x82);  // A periodic state read is allowed; no native mode write is.
     CHECK(h.c.dreamview().connected());
   }
 }
 
 void participant_lock_rejects_group_selects_without_deferring_commands() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control(); h.now += 5000;
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
+  h.now += 5000;
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 1, 0, 0, 100});
@@ -349,15 +375,19 @@ void participant_lock_rejects_group_selects_without_deferring_commands() {
   CHECK(!h.c.request_dreamview_music(12, h.now));
   CHECK(!h.c.request_dreamview_brightness(25, h.now));
   CHECK(!h.c.dreamview().operation_pending());
-  const auto before = h.sent.size(); h.c.set_participant_locked(false); h.tick();
+  const auto before = h.sent.size();
+  h.c.set_participant_locked(false);
+  h.tick();
   for (size_t i = before; i < h.sent.size(); ++i)
     CHECK(h.sent[i].bytes[6] == 0x82);
 }
 
 void music_readback_at_startup() {
   // Startup adopts the actual saved program without changing it or enabling sync.
-  Harness read; read.c.dreamview().enable_music_control();
-  read.tick(); read.power(false);
+  Harness read;
+  read.c.dreamview().enable_music_control();
+  read.tick();
+  read.power(false);
   read.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
   read.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 0});
   read.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 7, 0, 0, 100});
@@ -369,7 +399,9 @@ void music_readback_at_startup() {
 
 void music_rejection_and_readback_mismatch() {
   for (bool rejected : {true, false}) {
-    Harness bad; bad.connect_group(); bad.c.dreamview().enable_music_control();
+    Harness bad;
+    bad.connect_group();
+    bad.c.dreamview().enable_music_control();
     CHECK(bad.c.request_dreamview_music(1, bad.now));
     bad.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 0, 0, 0, 100});
     bad.confirm_palette();
@@ -386,7 +418,9 @@ void music_rejection_and_readback_mismatch() {
 
 void stop_before_music_write() {
   // OFF takes precedence over a not-yet-sent program write.
-  Harness stop; stop.connect_group(); stop.c.dreamview().enable_music_control();
+  Harness stop;
+  stop.connect_group();
+  stop.c.dreamview().enable_music_control();
   CHECK(stop.c.request_dreamview_music(2, stop.now));
   stop.expect({0xAA, 0x60, 2});
   CHECK(stop.c.request_dreamview(Op::DISABLE, stop.now));
@@ -397,42 +431,52 @@ void stop_before_music_write() {
 
 void stop_survives_music_timeout() {
   // A lost music ACK must not swallow an OFF request queued behind it.
-  Harness timeout; timeout.connect_group(); timeout.c.dreamview().enable_music_control();
+  Harness timeout;
+  timeout.connect_group();
+  timeout.c.dreamview().enable_music_control();
   CHECK(timeout.c.request_dreamview_music(3, timeout.now));
   timeout.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 0, 0, 0, 100});
   timeout.confirm_palette();
   timeout.expect({0x33, 0x60, 2, 1, 3, 0, 0, 100});
   CHECK(timeout.c.request_dreamview(Op::DISABLE, timeout.now));
   const auto sent = timeout.sent.size();
-  timeout.tick(500); timeout.tick(500); timeout.tick(500);
+  timeout.tick(500);
+  timeout.tick(500);
+  timeout.tick(500);
   CHECK(timeout.sent.size() == sent + 2 && timeout.c.dreamview().failed());
   timeout.expect({0x33, 0x60, 1, 0});
 }
 
 void group_lifecycle() {
-  Harness h; h.boot();
-  h.create(); h.enable();
+  Harness h;
+  h.boot();
+  h.create();
+  h.enable();
   CHECK(h.c.request_dreamview(Op::DISABLE, h.now));
   h.expect({0x33, 0x60, 1, 0});
   const auto n = h.sent.size();
-  h.receive(0x63, {}); h.reply({0x33, 0x11, 0}); h.reply({0xEE, 0x60, 1, 0}); h.tick();
-  CHECK(h.sent.size() == n); // Empty, foreign and unsolicited reports cannot acknowledge the write.
+  h.receive(0x63, {});
+  h.reply({0x33, 0x11, 0});
+  h.reply({0xEE, 0x60, 1, 0});
+  h.tick();
+  CHECK(h.sent.size() == n);  // Empty, foreign and unsolicited reports cannot acknowledge the write.
   h.reply({0x33, 0x60, 1, 0});
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 1});
   CHECK(!h.c.dreamview().connected());
-  CHECK(std::string(h.c.dreamview().status()) == "configured"); // Off retains membership.
+  CHECK(std::string(h.c.dreamview().status()) == "configured");  // Off retains membership.
   CHECK(h.c.request_dreamview(Op::REMOVE, h.now));
   h.confirm_disable(false);
   h.clear_members();
   CHECK(std::string(h.c.dreamview().status()) == "removed");
-  CHECK(h.c.request_dreamview(Op::ENABLE, h.now)); // A single switch action recreates a removed group.
+  CHECK(h.c.request_dreamview(Op::ENABLE, h.now));  // A single switch action recreates a removed group.
 }
 
 void brightness_failure_preserves_queued_stop() {
   for (bool mode : {false, true}) {
     for (Op stop : {Op::DISABLE, Op::REMOVE}) {
-      Harness h; h.connect_group();
+      Harness h;
+      h.connect_group();
       h.c.dreamview().enable_brightness_mode_control();
       h.now += 5000;
       h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
@@ -441,25 +485,34 @@ void brightness_failure_preserves_queued_stop() {
       h.exchange({0xAA, 0x60, 4}, {0xAA, 0x60, 4, 1});
       CHECK(mode ? h.c.request_dreamview_same_brightness(false, h.now)
                  : h.c.request_dreamview_brightness(20, h.now, 0));
-      if (mode) h.expect({0x33, 0x60, 4, 0});
-      else h.expect({0x33, 0x60, 3, 20, 0});
+      if (mode)
+        h.expect({0x33, 0x60, 4, 0});
+      else
+        h.expect({0x33, 0x60, 3, 20, 0});
       CHECK(h.c.request_dreamview(stop, h.now));
-      if (mode) h.reply({0x33, 0x60, 4, 1});
-      else h.reply({0x33, 0x60, 3, 1});
+      if (mode)
+        h.reply({0x33, 0x60, 4, 1});
+      else
+        h.reply({0x33, 0x60, 3, 1});
       CHECK(h.c.native_mode_protected());
-      if (stop == Op::REMOVE) { h.tick(); h.power(true); } // Persist invalid membership before writes.
+      if (stop == Op::REMOVE) {
+        h.tick();
+        h.power(true);
+      }  // Persist invalid membership before writes.
       h.confirm_disable(stop == Op::DISABLE);
-      if (stop == Op::REMOVE) h.clear_members();
+      if (stop == Op::REMOVE)
+        h.clear_members();
       h.tick();
       CHECK(!h.c.dreamview().enabled() && !h.c.native_mode_protected());
-      CHECK(h.flash.state == (stop == Op::REMOVE ? DreamViewStoredState::GROUP_REMOVED
-                                                 : DreamViewStoredState::GROUP_APPLIED));
+      CHECK(h.flash.state ==
+            (stop == Op::REMOVE ? DreamViewStoredState::GROUP_REMOVED : DreamViewStoredState::GROUP_APPLIED));
     }
   }
 }
 
 void rejected_group_creation() {
-  Harness rejected; rejected.boot();
+  Harness rejected;
+  rejected.boot();
   CHECK(rejected.c.request_dreamview(Op::CREATE, rejected.now));
   rejected.exchange({0x33, 0x60, 1, 0}, {0x33, 0x60, 1, 1});
   CHECK(std::string(rejected.c.dreamview().status()) == "error");
@@ -467,10 +520,14 @@ void rejected_group_creation() {
 }
 
 void group_creation_retry_limit() {
-  Harness lost; lost.boot();
-  CHECK(lost.c.request_dreamview(Op::CREATE, lost.now)); lost.tick();
+  Harness lost;
+  lost.boot();
+  CHECK(lost.c.request_dreamview(Op::CREATE, lost.now));
+  lost.tick();
   const auto before = lost.sent.size();
-  lost.tick(500); lost.tick(500); lost.tick(500);
+  lost.tick(500);
+  lost.tick(500);
+  lost.tick(500);
   CHECK(lost.sent.size() == before + 2);
   CHECK(std::string(lost.c.dreamview().status()) == "error");
   CHECK(!lost.c.dreamview().connected());
@@ -479,9 +536,13 @@ void group_creation_retry_limit() {
 void local_modes_wait_for_all_participants() {
   // App behavior: release participants before changing the master's local mode.
   for (unsigned mode = 0; mode < 4; ++mode) {
-    Harness h; h.connect_group();
+    Harness h;
+    h.connect_group();
     if (mode == 0) {
-      auto color = h.c.state(); color.red = 17; color.green = 23; color.blue = 31;
+      auto color = h.c.state();
+      color.red = 17;
+      color.green = 23;
+      color.blue = 31;
       h.c.request(color);
     } else if (mode == 1) {
       h.c.start_music(50, 4);
@@ -494,7 +555,8 @@ void local_modes_wait_for_all_participants() {
     // A second connected slot must block too, even when the first is disconnected.
     h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 1, 2});
     CHECK(h.c.native_mode_protected());
-    const auto waiting = h.sent.size(); h.tick();
+    const auto waiting = h.sent.size();
+    h.tick();
     CHECK(h.sent.size() == waiting);
     h.tick(500);
     check_packet(h.sent.back(), 0x83, pt_frame({0xAA, 0x60, 5}));
@@ -513,19 +575,24 @@ void local_modes_wait_for_all_participants() {
 }
 
 void connected_participants_prevent_local_mode_on_timeout() {
-  Harness h; h.connect_group();
+  Harness h;
+  h.connect_group();
   h.c.start_scene(99);
   h.confirm_disable(false);
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
   const auto waiting = h.sent.size();
-  h.tick(500); h.tick(500); h.tick(500);
+  h.tick(500);
+  h.tick(500);
+  h.tick(500);
   CHECK(h.sent.size() == waiting + 2);
   CHECK(h.c.dreamview().failed() && !h.c.effect_requested());
   CHECK(h.flash.state == DreamViewStoredState::GROUP_APPLIED);
-  const auto failed = h.sent.size(); h.tick();
+  const auto failed = h.sent.size();
+  h.tick();
   CHECK(h.sent.size() == failed);
   CHECK(h.c.native_mode_protected());
-  h.tick(5000); h.power(true);
+  h.tick(5000);
+  h.power(true);
   check_packet(h.sent.back(), 0x83, pt_frame({0xAA, 0x60, 1}));
   h.reply({0xAA, 0x60, 1, 0});
   CHECK(h.c.native_mode_protected() && !h.c.dreamview().connection_known());
@@ -543,9 +610,12 @@ void connected_participants_prevent_local_mode_on_timeout() {
 }
 
 void missing_member_connection_timeout() {
-  Harness unavailable; unavailable.boot(); unavailable.create();
+  Harness unavailable;
+  unavailable.boot();
+  unavailable.create();
   CHECK(unavailable.c.request_dreamview(Op::ENABLE, unavailable.now));
-  unavailable.tick(); unavailable.power(true);
+  unavailable.tick();
+  unavailable.power(true);
   unavailable.confirm_palette();
   unavailable.exchange({0x33, 0x60, 1, 1}, {0x33, 0x60, 1, 0});
   unavailable.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
@@ -571,20 +641,28 @@ void missing_member_connection_timeout() {
 }
 
 void power_off_cancels_enable() {
-  Harness reversal; reversal.boot(); reversal.create();
+  Harness reversal;
+  reversal.boot();
+  reversal.create();
   CHECK(reversal.c.request_dreamview(Op::ENABLE, reversal.now));
-  reversal.tick(); // Power-on is in flight, enable has not been sent.
-  auto off = reversal.c.state(); off.power = false;
-  reversal.c.request(off); reversal.power(true);
-  reversal.confirm_disable(); // Never issue the cancelled enable.
+  reversal.tick();  // Power-on is in flight, enable has not been sent.
+  auto off = reversal.c.state();
+  off.power = false;
+  reversal.c.request(off);
+  reversal.power(true);
+  reversal.confirm_disable();  // Never issue the cancelled enable.
   reversal.expect_payload(0x86, {0});
   reversal.power(false);
 }
 
 void native_power_pause_preserves_selection_and_resumes() {
-  Harness h; h.connect_group();
-  auto off = h.c.state(); off.power = false; h.c.request(off);
-  h.expect_payload(0x83, pt_frame({0x33, 1, 0})); h.power(false);
+  Harness h;
+  h.connect_group();
+  auto off = h.c.state();
+  off.power = false;
+  h.c.request(off);
+  h.expect_payload(0x83, pt_frame({0x33, 1, 0}));
+  h.power(false);
   const auto sent = h.sent.size();
   h.tick();
   CHECK(h.sent.size() == sent && !h.c.state().power);
@@ -595,8 +673,11 @@ void native_power_pause_preserves_selection_and_resumes() {
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 1});
   CHECK(!h.c.dreamview().enabled());
   CHECK(h.c.dreamview_selected() && h.c.dreamview_selection_known());
-  auto on = h.c.state(); on.power = true; h.c.request(on);
-  h.expect_payload(0x83, pt_frame({0x33, 1, 1})); h.power(true);
+  auto on = h.c.state();
+  on.power = true;
+  h.c.request(on);
+  h.expect_payload(0x83, pt_frame({0x33, 1, 1}));
+  h.power(true);
   h.confirm_palette();
   h.exchange({0x33, 0x60, 1, 1}, {0x33, 0x60, 1, 0});
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
@@ -607,15 +688,19 @@ void native_power_pause_preserves_selection_and_resumes() {
 void power_pause_restart_is_read_only_and_bound_to_members() {
   DreamViewStoredPowerPause power{1, true, 1, MEMBERS};
   CHECK(power.matches(MEMBERS, 1));
-  auto other = MEMBERS; other[0][5] ^= 1;
+  auto other = MEMBERS;
+  other[0][5] ^= 1;
   CHECK(!power.matches(other, 1) && !power.matches(MEMBERS, 2));
   const DreamViewStoredGroup group{1, DreamViewStoredState::GROUP_APPLIED, 1, MEMBERS};
-  Harness h(false, 1, &group); h.c.restore_dreamview_power_pause(power.paused);
-  h.tick(); h.power(false);
+  Harness h(false, 1, &group);
+  h.c.restore_dreamview_power_pause(power.paused);
+  h.tick();
+  h.power(false);
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
   h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 1});
-  const auto sent = h.sent.size(); h.tick();
+  const auto sent = h.sent.size();
+  h.tick();
   CHECK(h.sent.size() == sent && !h.c.state().power);
   CHECK(h.c.dreamview_selected() && h.c.dreamview_power_paused());
 }
@@ -629,9 +714,13 @@ void two_member_group_matches_app_capture() {
 }
 
 void explicit_disable_clears_power_pause_selection() {
-  Harness h; h.connect_group();
-  auto off = h.c.state(); off.power = false; h.c.request(off);
-  h.expect_payload(0x83, pt_frame({0x33, 1, 0})); h.power(false);
+  Harness h;
+  h.connect_group();
+  auto off = h.c.state();
+  off.power = false;
+  h.c.request(off);
+  h.expect_payload(0x83, pt_frame({0x33, 1, 0}));
+  h.power(false);
   h.tick(5000);
   h.reply({0xAA, 0x60, 1, 0});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 1});
@@ -639,14 +728,19 @@ void explicit_disable_clears_power_pause_selection() {
   CHECK(h.c.request_dreamview(Op::DISABLE, h.now));
   h.confirm_disable();
   CHECK(!h.c.dreamview_selected() && !h.c.dreamview_power_paused());
-  auto on = h.c.state(); on.power = true; h.c.request(on);
+  auto on = h.c.state();
+  on.power = true;
+  h.c.request(on);
   h.expect_payload(0x86, {1});
 }
 
 void enable_readback_mismatch() {
-  Harness mismatch; mismatch.boot(); mismatch.create();
+  Harness mismatch;
+  mismatch.boot();
+  mismatch.create();
   CHECK(mismatch.c.request_dreamview(Op::ENABLE, mismatch.now));
-  mismatch.tick(); mismatch.power(true);
+  mismatch.tick();
+  mismatch.power(true);
   mismatch.confirm_palette();
   mismatch.exchange({0x33, 0x60, 1, 1}, {0x33, 0x60, 1, 0});
   mismatch.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
@@ -655,12 +749,15 @@ void enable_readback_mismatch() {
 }
 
 void sleep_starts_after_confirmed_disable() {
-  Harness local_sleep; local_sleep.connect_group();
+  Harness local_sleep;
+  local_sleep.connect_group();
   prepare_sleep_support(local_sleep);
-  SleepSettings invalid_sleep; invalid_sleep.minutes = 0;
+  SleepSettings invalid_sleep;
+  invalid_sleep.minutes = 0;
   const auto before_sleep = local_sleep.sent.size();
   CHECK(!local_sleep.c.start_sleep(invalid_sleep));
-  local_sleep.tick(); CHECK(local_sleep.sent.size() == before_sleep);
+  local_sleep.tick();
+  CHECK(local_sleep.sent.size() == before_sleep);
   CHECK(local_sleep.c.dreamview().enabled());
   CHECK(local_sleep.c.start_sleep({}));
   local_sleep.exchange({0x33, 0x60, 1, 0}, {0x33, 0x60, 1, 0});
@@ -668,7 +765,8 @@ void sleep_starts_after_confirmed_disable() {
   local_sleep.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
   CHECK(!local_sleep.c.dreamview().enabled());
   local_sleep.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
-  const auto waiting = local_sleep.sent.size(); local_sleep.tick();
+  const auto waiting = local_sleep.sent.size();
+  local_sleep.tick();
   CHECK(local_sleep.sent.size() == waiting);
   local_sleep.tick(500);
   check_packet(local_sleep.sent.back(), 0x83, pt_frame({0xAA, 0x60, 5}));
@@ -678,7 +776,7 @@ void sleep_starts_after_confirmed_disable() {
   local_sleep.exchange({0xAA, 0x11}, {0xAA, 0x11, 1, 30, 15, 15, 0, 255, 50, 0, 0, 0});
   CHECK(local_sleep.c.sleep_status_known() && local_sleep.c.sleep_status().enabled);
   CHECK(std::string(local_sleep.c.dreamview().status()) == "configured");
-  local_sleep.power(false); // Timer expiry must not be mistaken for a manual DreamView power pause.
+  local_sleep.power(false);  // Timer expiry must not be mistaken for a manual DreamView power pause.
   CHECK(!local_sleep.c.dreamview_selected() && !local_sleep.c.dreamview_power_paused());
   CHECK(local_sleep.flash.state == DreamViewStoredState::GROUP_APPLIED);
 }
@@ -686,7 +784,9 @@ void sleep_starts_after_confirmed_disable() {
 void failed_disable_prevents_sleep() {
   // Rejection, an unchanged enable flag, or missing peer release must not start sleep.
   for (unsigned failure = 0; failure < 4; ++failure) {
-    Harness refused; refused.connect_group(); prepare_sleep_support(refused);
+    Harness refused;
+    refused.connect_group();
+    prepare_sleep_support(refused);
     CHECK(refused.c.start_sleep({}));
     const auto before = refused.sent.size();
     refused.expect({0x33, 0x60, 1, 0});
@@ -696,12 +796,16 @@ void failed_disable_prevents_sleep() {
       refused.reply({0x33, 0x60, 1, 0});
       refused.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
     } else if (failure == 2) {
-      refused.tick(500); refused.tick(500); refused.tick(500);
+      refused.tick(500);
+      refused.tick(500);
+      refused.tick(500);
     } else {
       refused.reply({0x33, 0x60, 1, 0});
       refused.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
       refused.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
-      refused.tick(500); refused.tick(500); refused.tick(500);
+      refused.tick(500);
+      refused.tick(500);
+      refused.tick(500);
     }
     CHECK(refused.c.dreamview().failed());
     CHECK(!refused.c.sleep_status().enabled);
@@ -713,7 +817,8 @@ void failed_disable_prevents_sleep() {
 
 void cancel_sleep_during_transition() {
   // Cancelling while DreamView is stopping must cancel the pending sleep start too.
-  Harness cancelled_sleep; cancelled_sleep.connect_group();
+  Harness cancelled_sleep;
+  cancelled_sleep.connect_group();
   prepare_sleep_support(cancelled_sleep);
   CHECK(cancelled_sleep.c.start_sleep({}));
   cancelled_sleep.expect({0x33, 0x60, 1, 0});
@@ -725,15 +830,22 @@ void cancel_sleep_during_transition() {
 }
 
 void malformed_ack_is_ignored() {
-  Harness malformed; malformed.boot(); malformed.create();
+  Harness malformed;
+  malformed.boot();
+  malformed.create();
   CHECK(malformed.c.request_dreamview(Op::ENABLE, malformed.now));
-  malformed.tick(); malformed.power(true);
+  malformed.tick();
+  malformed.power(true);
   malformed.confirm_palette();
   malformed.expect({0x33, 0x60, 1, 1});
   malformed.receive(0x63, {0x33, 0x60, 1, 0});
-  std::vector<uint8_t> invalid(20); invalid[0] = 0x33; invalid[1] = 0x60; invalid[2] = 1;
+  std::vector<uint8_t> invalid(20);
+  invalid[0] = 0x33;
+  invalid[1] = 0x60;
+  invalid[2] = 1;
   malformed.receive(0x63, invalid);
-  const auto malformed_count = malformed.sent.size(); malformed.tick();
+  const auto malformed_count = malformed.sent.size();
+  malformed.tick();
   CHECK(malformed.sent.size() == malformed_count);
   malformed.reply({0x33, 0x60, 1, 0});
   malformed.expect({0xAA, 0x60, 1});
@@ -742,7 +854,8 @@ void malformed_ack_is_ignored() {
 void restart_preserves_native_session() {
   // A saved ESP effect must not override an FR session that survived an ESP restart.
   Controller reboot;
-  reboot.begin(0); reboot.start_music(40, 4);
+  reboot.begin(0);
+  reboot.start_music(40, 4);
   const DreamViewStoredGroup restored_group{1, DreamViewStoredState::GROUP_APPLIED, 1, MEMBERS};
   reboot.dreamview().set_members(MEMBERS, 1, restored_group);
   const auto on_state = lamp_status(true);
@@ -751,19 +864,22 @@ void restart_preserves_native_session() {
   reboot.receive(0xC1, on_state.data(), on_state.size(), 500);
   reboot.tick(500, [&](const Packet &p) { reboot_sent.push_back(p); });
   uint8_t active[20]{0xAA, 0x60, 1, 1};
-  for (size_t i = 0; i < 19; ++i) active[19] ^= active[i];
+  for (size_t i = 0; i < 19; ++i)
+    active[19] ^= active[i];
   reboot.receive(0x63, active, 20, 500);
   reboot.tick(501, [&](const Packet &p) { reboot_sent.push_back(p); });
   CHECK(reboot_sent.back().bytes[7] == 0xAA && reboot_sent.back().bytes[9] == 6);
   uint8_t configured[20]{0xAA, 0x60, 6, 1};
-  for (size_t i = 0; i < 19; ++i) configured[19] ^= configured[i];
+  for (size_t i = 0; i < 19; ++i)
+    configured[19] ^= configured[i];
   reboot.receive(0x63, configured, 20, 501);
   reboot.tick(502, [&](const Packet &p) { reboot_sent.push_back(p); });
   uint8_t connected[20]{0xAA, 0x60, 5, 2};
-  for (size_t i = 0; i < 19; ++i) connected[19] ^= connected[i];
+  for (size_t i = 0; i < 19; ++i)
+    connected[19] ^= connected[i];
   reboot.receive(0x63, connected, 20, 502);
   reboot.tick(503, [&](const Packet &p) { reboot_sent.push_back(p); });
-  CHECK(reboot_sent.size() == 4); // Read-only restart, no group upload or mode write.
+  CHECK(reboot_sent.size() == 4);  // Read-only restart, no group upload or mode write.
   CHECK(!reboot.effect_requested());
   CHECK(reboot.take_music_cancelled());
   CHECK(reboot.native_mode_protected());
@@ -775,7 +891,9 @@ void restart_preserves_native_session() {
 
 void disconnected_member_clears_connection() {
   const DreamViewStoredGroup stored{1, DreamViewStoredState::GROUP_APPLIED, 2, MEMBERS};
-  Harness h(false, 2, &stored); h.tick(); h.power(true);
+  Harness h(false, 2, &stored);
+  h.tick();
+  h.power(true);
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2, 2});
@@ -787,17 +905,22 @@ void disconnected_member_clears_connection() {
     h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, uint8_t(mask & 1 ? 2 : 1), uint8_t(mask & 2 ? 2 : 1)});
     CHECK(h.c.dreamview().connected_members() == mask);
     CHECK(h.c.dreamview().connected() == (mask == 3));
-    h.tick(); h.power(true); // Complete the independent UART heartbeat between native polls.
+    h.tick();
+    h.power(true);  // Complete the independent UART heartbeat between native polls.
   }
   h.tick(15001);
   CHECK(h.c.dreamview().connected_members() == 0);
 }
 
 void power_timeout_does_not_cancel_next_request() {
-  Harness power_timeout; power_timeout.boot(); power_timeout.create();
+  Harness power_timeout;
+  power_timeout.boot();
+  power_timeout.create();
   CHECK(power_timeout.c.request_dreamview(Op::ENABLE, power_timeout.now));
   power_timeout.tick();
-  power_timeout.tick(500); power_timeout.tick(500); power_timeout.tick(500);
+  power_timeout.tick(500);
+  power_timeout.tick(500);
+  power_timeout.tick(500);
   CHECK(std::string(power_timeout.c.dreamview().status()) == "error");
   CHECK(!power_timeout.c.dreamview().connected());
   // A new action can arrive between the failed power command and the next loop.
@@ -808,8 +931,9 @@ void power_timeout_does_not_cancel_next_request() {
 }
 
 void disable_queued_during_poll() {
-  Harness queued; queued.connect_group();
-  queued.tick(5000); // A read-only poll is in flight.
+  Harness queued;
+  queued.connect_group();
+  queued.tick(5000);  // A read-only poll is in flight.
   CHECK(queued.c.request_dreamview(Op::DISABLE, queued.now));
   queued.reply({0xAA, 0x60, 1, 1});
   queued.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
@@ -818,13 +942,15 @@ void disable_queued_during_poll() {
 }
 
 void upload_rejects_foreign_ack() {
-  Harness upload_rejected; upload_rejected.boot();
+  Harness upload_rejected;
+  upload_rejected.boot();
   CHECK(upload_rejected.c.request_dreamview(Op::CREATE, upload_rejected.now));
   upload_rejected.confirm_disable(false);
   upload_rejected.clear_members();
   upload_rejected.expect_group();
   upload_rejected.reply({0xA3, 0x41, 0, 0});
-  const auto upload_count = upload_rejected.sent.size(); upload_rejected.tick();
+  const auto upload_count = upload_rejected.sent.size();
+  upload_rejected.tick();
   CHECK(upload_rejected.sent.size() == upload_count);
   upload_rejected.reply({0xA3, 0x60, 1});
   CHECK(std::string(upload_rejected.c.dreamview().status()) == "error");
@@ -835,10 +961,13 @@ void local_mode_retry_after_failed_disable() {
   // Failed native exit must reject the local request, then allow the same value
   // to be selected again. Exercise both timeout and explicit rejection paths.
   for (bool music : {false, true}) {
-    Harness recovery; recovery.connect_group();
+    Harness recovery;
+    recovery.connect_group();
     recovery.c.take_music_cancelled();
     auto requested = recovery.c.state();
-    requested.red = 17; requested.green = 23; requested.blue = 31;
+    requested.red = 17;
+    requested.green = 23;
+    requested.blue = 31;
     if (music)
       recovery.c.start_music(50, 4);
     else
@@ -847,15 +976,18 @@ void local_mode_retry_after_failed_disable() {
     if (music) {
       recovery.reply({0x33, 0x60, 1, 1});
     } else {
-      recovery.tick(500); recovery.tick(500); recovery.tick(500);
+      recovery.tick(500);
+      recovery.tick(500);
+      recovery.tick(500);
     }
     CHECK(recovery.c.dreamview().failed());
     CHECK(!recovery.c.busy());
     CHECK(!recovery.c.effect_requested());
     CHECK(recovery.c.take_music_cancelled());
     CHECK(recovery.c.take_update());
-    const auto failed_count = recovery.sent.size(); recovery.tick();
-    CHECK(recovery.sent.size() == failed_count); // No automatic retry loop or unsent color.
+    const auto failed_count = recovery.sent.size();
+    recovery.tick();
+    CHECK(recovery.sent.size() == failed_count);  // No automatic retry loop or unsent color.
     if (music)
       recovery.c.start_music(50, 4);
     else
@@ -872,14 +1004,16 @@ void local_mode_retry_after_failed_disable() {
 
 void automatic_setup_restores_power() {
   // First configuration is installed without a CREATE request from Home Assistant.
-  Harness initial(true); initial.boot();
+  Harness initial(true);
+  initial.boot();
   initial.expect({0x33, 0x60, 1, 0});
   CHECK(initial.flash.state == DreamViewStoredState::GROUP_INVALID);
   initial.reply({0x33, 0x60, 1, 0});
   initial.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
   initial.clear_members();
-  initial.expect_group(); initial.reply({0xA3, 0x60, 0});
-  initial.power(true); // Native group creation may power on the lamp.
+  initial.expect_group();
+  initial.reply({0xA3, 0x60, 0});
+  initial.power(true);  // Native group creation may power on the lamp.
   initial.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   initial.tick();
   CHECK(initial.sent.back().bytes[6] == 0x86 && initial.sent.back().bytes[7] == 0);
@@ -892,27 +1026,34 @@ void automatic_setup_restores_power() {
 void removed_member_replaces_native_list() {
   // Removing one YAML entry replaces the whole native list, not just its first slot.
   DreamViewStoredGroup previous{1, DreamViewStoredState::GROUP_APPLIED, 2, MEMBERS};
-  Harness fewer(true, 1, &previous); fewer.boot();
+  Harness fewer(true, 1, &previous);
+  fewer.boot();
   fewer.confirm_disable(false);
   fewer.exchange({0x33, 0x60, 7, 0xFF}, {0x33, 0x60, 7, 0});
   fewer.expect({0xAA, 0x60, 5});
-  fewer.reply({0xAA, 0x60, 5, 1}); // Still disconnecting: no replacement upload yet.
-  const auto waiting_count = fewer.sent.size(); fewer.tick();
+  fewer.reply({0xAA, 0x60, 5, 1});  // Still disconnecting: no replacement upload yet.
+  const auto waiting_count = fewer.sent.size();
+  fewer.tick();
   CHECK(fewer.sent.size() == waiting_count);
-  fewer.tick(500); CHECK(fewer.sent.back().bytes[7] == 0xAA && fewer.sent.back().bytes[9] == 5);
+  fewer.tick(500);
+  CHECK(fewer.sent.back().bytes[7] == 0xAA && fewer.sent.back().bytes[9] == 5);
   fewer.reply({0xAA, 0x60, 5, 0});
-  fewer.expect_group(); fewer.reply({0xA3, 0x60, 0});
+  fewer.expect_group();
+  fewer.reply({0xA3, 0x60, 0});
   fewer.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
-  fewer.tick(); fewer.power(false);
+  fewer.tick();
+  fewer.power(false);
   CHECK(fewer.flash.count == 1 && fewer.flash.members[0] == MEMBERS[0]);
 }
 
 void empty_list_removes_group() {
   const DreamViewStoredGroup previous{1, DreamViewStoredState::GROUP_APPLIED, 2, MEMBERS};
-  Harness empty(true, 0, &previous); empty.boot();
+  Harness empty(true, 0, &previous);
+  empty.boot();
   empty.confirm_disable(false);
   empty.clear_members();
-  empty.tick(); empty.power(false);
+  empty.tick();
+  empty.power(false);
   CHECK(empty.flash.state == DreamViewStoredState::GROUP_REMOVED && empty.flash.count == 0);
   CHECK(std::string(empty.c.dreamview().status()) == "removed");
   CHECK(!empty.c.request_dreamview(Op::ENABLE, empty.now));
@@ -957,9 +1098,11 @@ void participant_status_requires_native_evidence() {
 }
 
 void storage_failure_prevents_writes() {
-  Harness no_storage(true); no_storage.boot();
+  Harness no_storage(true);
+  no_storage.boot();
   no_storage.storage_succeeds = false;
-  const auto before_storage_error = no_storage.sent.size(); no_storage.tick();
+  const auto before_storage_error = no_storage.sent.size();
+  no_storage.tick();
   CHECK(no_storage.sent.size() == before_storage_error);
   CHECK(no_storage.c.dreamview().failed());
   CHECK(!no_storage.c.dreamview().connected());
@@ -968,19 +1111,23 @@ void storage_failure_prevents_writes() {
 void interrupted_setup_is_retried() {
   // A reset between invalidating the receipt and finishing the upload must retry.
   DreamViewStoredGroup interrupted{1, DreamViewStoredState::GROUP_INVALID, 1, MEMBERS};
-  Harness retry(true, 1, &interrupted); retry.boot();
+  Harness retry(true, 1, &interrupted);
+  retry.boot();
   retry.expect({0x33, 0x60, 1, 0});
   CHECK(!retry.c.dreamview().connected());
 }
 
 void single_switch_action_recreates_group() {
   // A single ON command recreates an explicitly removed group, then enables it.
-  Harness single_on; single_on.boot();
+  Harness single_on;
+  single_on.boot();
   CHECK(single_on.c.request_dreamview(Op::ENABLE, single_on.now));
-  single_on.tick(); single_on.power(true);
+  single_on.tick();
+  single_on.power(true);
   single_on.confirm_disable(false);
   single_on.clear_members();
-  single_on.expect_group(); single_on.reply({0xA3, 0x60, 0});
+  single_on.expect_group();
+  single_on.reply({0xA3, 0x60, 0});
   single_on.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   single_on.confirm_palette();
   single_on.exchange({0x33, 0x60, 1, 1}, {0x33, 0x60, 1, 0});
@@ -992,7 +1139,8 @@ void single_switch_action_recreates_group() {
 void changed_address_replaces_group() {
   DreamViewStoredGroup changed_address{1, DreamViewStoredState::GROUP_APPLIED, 1, MEMBERS};
   changed_address.members[0][5] = 0xA0;
-  Harness address_change(true, 1, &changed_address); address_change.boot();
+  Harness address_change(true, 1, &changed_address);
+  address_change.boot();
   address_change.expect({0x33, 0x60, 1, 0});
   CHECK(address_change.flash.state == DreamViewStoredState::GROUP_INVALID);
   CHECK(!address_change.c.dreamview().connected());
@@ -1002,22 +1150,25 @@ void sleep_delays_setup_and_preserves_current_power() {
   // An active sleep timer delays automatic membership writes, not status reads.
   Harness sleeping(true);
   sleeping.c.enable_sleep_support();
-  sleeping.tick(); sleeping.power(true);
+  sleeping.tick();
+  sleeping.power(true);
   sleeping.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
   sleeping.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 0});
   sleeping.expect({0xAA, 0x11});
   sleeping.reply({0xAA, 0x11, 1, 30, 15, 7, 0, 255, 50, 0, 0, 0});
-  const auto during_sleep = sleeping.sent.size(); sleeping.tick();
+  const auto during_sleep = sleeping.sent.size();
+  sleeping.tick();
   CHECK(sleeping.sent.size() == during_sleep);
   CHECK(sleeping.c.dreamview().startup_pending());
   sleeping.c.refresh_sleep_status();
   sleeping.expect({0xAA, 0x11});
   sleeping.reply({0xAA, 0x11, 0, 30, 15, 0, 0, 255, 50, 0, 0, 0});
-  sleeping.power(false); // Sleep expiry changed power after the initial boot status.
-  sleeping.tick(); // Automatic operation now waits for durable invalidation.
+  sleeping.power(false);  // Sleep expiry changed power after the initial boot status.
+  sleeping.tick();        // Automatic operation now waits for durable invalidation.
   sleeping.confirm_disable(false);
   sleeping.clear_members();
-  sleeping.expect_group(); sleeping.reply({0xA3, 0x60, 0});
+  sleeping.expect_group();
+  sleeping.reply({0xA3, 0x60, 0});
   sleeping.power(true);
   sleeping.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   sleeping.tick();
@@ -1026,7 +1177,10 @@ void sleep_delays_setup_and_preserves_current_power() {
 
 void group_encoding_limits() {
   auto all = MEMBERS;
-  for (size_t i = 1; i < 5; ++i) { all[i] = all[0]; all[i][5] += i; }
+  for (size_t i = 1; i < 5; ++i) {
+    all[i] = all[0];
+    all[i][5] += i;
+  }
   // Five fixed records cross frame boundaries; verify every address and padding byte.
   const std::vector<std::vector<uint8_t>> frames{
       pt_frame({0xA3, 0, 1, 4, 0x60, 5, 1, 0, 11, 0x9A, 0x78, 0x56, 0x34, 0x12, 2, 6, 1, 0, 11}),
@@ -1043,9 +1197,11 @@ void group_encoding_limits() {
 
 void startup_preserves_running_output_without_replay() {
   const DreamViewStoredGroup stored{1, DreamViewStoredState::GROUP_APPLIED, 1, MEMBERS};
-  Harness h(false, 1, &stored); h.c.dreamview().enable_music_control();
+  Harness h(false, 1, &stored);
+  h.c.dreamview().enable_music_control();
   h.c.dreamview().enable_brightness_mode_control();
-  h.tick(); h.power(true);
+  h.tick();
+  h.power(true);
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
@@ -1055,7 +1211,8 @@ void startup_preserves_running_output_without_replay() {
   CHECK(h.c.dreamview().connected() && h.c.dreamview().music_effect() == 21);
   CHECK(h.c.dreamview().group_brightness() == 10 && h.c.dreamview().member_brightness(1) == 100);
   CHECK(h.c.dreamview().same_brightness());
-  const auto count = h.sent.size(); h.tick();
+  const auto count = h.sent.size();
+  h.tick();
   CHECK(h.sent.size() == count);
   for (const auto &packet : h.sent)
     CHECK(packet.bytes[6] == 0x82 || (packet.bytes[6] == 0x83 && packet.bytes[7] == 0xAA));
@@ -1118,19 +1275,23 @@ void app_managed_group_is_never_created_when_missing() {
 void reconnect_preserves_native_palette_until_explicit_edit() {
   for (bool edit_during_outage : {false, true}) {
     const DreamViewStoredGroup stored{1, DreamViewStoredState::GROUP_APPLIED, 1, MEMBERS};
-    Harness h(false, 1, &stored); h.tick(); h.power(true);
+    Harness h(false, 1, &stored);
+    h.tick();
+    h.power(true);
     h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
     h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
     h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
     h.tick();
-    h.tick(15001); // Native FR session survives loss of its ESP UART status.
+    h.tick(15001);  // Native FR session survives loss of its ESP UART status.
     check_packet(h.sent.back(), 0x82, {});
-    if (edit_during_outage) h.c.set_palette(RAINBOW, 0);
+    if (edit_during_outage)
+      h.c.set_palette(RAINBOW, 0);
     h.power(true);
     h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
     h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
     if (!edit_during_outage) {
-      const auto before = h.sent.size(); h.tick();
+      const auto before = h.sent.size();
+      h.tick();
       CHECK(h.sent.size() == before);
       // A later real edit still starts the complete darkening transaction.
       h.c.set_palette(RAINBOW, 0);
@@ -1145,17 +1306,23 @@ void reconnect_preserves_native_palette_until_explicit_edit() {
 
 void palette_edit_during_startup_is_not_lost() {
   const DreamViewStoredGroup stored{1, DreamViewStoredState::GROUP_APPLIED, 1, MEMBERS};
-  Harness h(false, 1, &stored); h.c.dreamview().enable_music_control();
-  h.tick(); h.power(true);
+  Harness h(false, 1, &stored);
+  h.c.dreamview().enable_music_control();
+  h.tick();
+  h.power(true);
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
-  Palette changed = RAINBOW; changed[0] = 128;
+  Palette changed = RAINBOW;
+  changed[0] = 128;
   h.c.set_palette(changed);
   h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 7, 0, 1, 50});
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 7, 0, 1, 50});
-  auto expected = rainbow_payload(); expected[6] = 128; expected[19] ^= 255 ^ 128;
-  h.expect_payload(0x83, expected); h.reply({0xA3, 0x51, 0});
+  auto expected = rainbow_payload();
+  expected[6] = 128;
+  expected[19] ^= 255 ^ 128;
+  h.expect_payload(0x83, expected);
+  h.reply({0xA3, 0x51, 0});
   h.expect_music_update(7, 1, 50);
   CHECK(h.c.dreamview().connected() && !h.c.dreamview().operation_pending());
 }
@@ -1164,34 +1331,43 @@ void palette_failure_blocks_music_and_enable() {
   for (bool enabling : {false, true}) {
     Harness h;
     if (enabling) {
-      h.boot(); h.create();
+      h.boot();
+      h.create();
       CHECK(h.c.request_dreamview(Op::ENABLE, h.now));
-      h.expect_payload(0x86, {1}); h.power(true);
+      h.expect_payload(0x86, {1});
+      h.power(true);
     } else {
-      h.connect_group(); h.c.dreamview().enable_music_control();
+      h.connect_group();
+      h.c.dreamview().enable_music_control();
       CHECK(h.c.request_dreamview_music(4, h.now));
       h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 0, 0, 0, 99});
     }
     h.expect_payload(0x83, rainbow_payload());
-    h.reply({0xA3, 0x60, 0}); // A membership ACK cannot confirm colors.
-    const auto sent = h.sent.size(); h.tick();
+    h.reply({0xA3, 0x60, 0});  // A membership ACK cannot confirm colors.
+    const auto sent = h.sent.size();
+    h.tick();
     CHECK(h.sent.size() == sent);
     h.reply({0xA3, 0x51, 1});
     CHECK(h.c.dreamview().failed());
-    h.tick(); h.tick(100);
-    CHECK(h.sent.size() == sent); // No activation or uncontrolled automatic retry.
+    h.tick();
+    h.tick(100);
+    CHECK(h.sent.size() == sent);  // No activation or uncontrolled automatic retry.
   }
 }
 
 void stop_during_palette_upload() {
   for (bool timeout : {false, true}) {
-    Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
+    Harness h;
+    h.connect_group();
+    h.c.dreamview().enable_music_control();
     CHECK(h.c.request_dreamview_music(4, h.now));
     h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 0, 0, 0, 99});
     h.expect_payload(0x83, rainbow_payload());
     CHECK(h.c.request_dreamview(Op::DISABLE, h.now));
     if (timeout) {
-      h.tick(500); h.tick(500); h.tick(500);
+      h.tick(500);
+      h.tick(500);
+      h.tick(500);
     } else {
       h.reply({0xA3, 0x51, 0});
     }
@@ -1215,7 +1391,7 @@ void active_palette_compacts_without_black_gaps() {
   dark.insert(dark.end(), end.begin(), end.end());
   check_packet(dreamview_palette(empty.colors, empty.size), 0x83, dark);
   Palette black{};
-  CHECK(active_palette(black, 1).size == 1); // Black is a value, not the enable bit.
+  CHECK(active_palette(black, 1).size == 1);  // Black is a value, not the enable bit.
   CHECK(dreamview_palette(RAINBOW, 9).size == 0);
   for (uint8_t count = 1; count <= 8; ++count) {
     const auto selected = active_palette(RAINBOW, (1U << count) - 1);
@@ -1227,15 +1403,21 @@ void active_palette_compacts_without_black_gaps() {
 }
 
 void eighth_color_updates_existing_group() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
-  Palette colors{}; colors[21] = 0x12; colors[22] = 0x34; colors[23] = 0x56;
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
+  Palette colors{};
+  colors[21] = 0x12;
+  colors[22] = 0x34;
+  colors[23] = 0x56;
   h.c.set_palette(colors, 0x80);
   CHECK(h.c.request_dreamview_music(1, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 1, 0, 1, 100});
   auto expected = pt_frame({0xA3, 0, 1, 2, 0x51, 1, 0x12, 0x34, 0x56});
   const auto end = pt_frame({0xA3, 0xFF});
   expected.insert(expected.end(), end.begin(), end.end());
-  h.expect_payload(0x83, expected); h.reply({0xA3, 0x51, 0});
+  h.expect_payload(0x83, expected);
+  h.reply({0xA3, 0x51, 0});
   h.expect_music_update(1, 1, 100);
   CHECK(h.c.dreamview().connected() && h.flash.state == DreamViewStoredState::GROUP_APPLIED);
   h.c.set_palette(colors, 0xFF);
@@ -1244,7 +1426,8 @@ void eighth_color_updates_existing_group() {
   const auto second = pt_frame({0xA3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0x12, 0x34, 0x56});
   expected.insert(expected.end(), second.begin(), second.end());
   expected.insert(expected.end(), end.begin(), end.end());
-  h.expect_payload(0x83, expected); h.reply({0xA3, 0x51, 0});
+  h.expect_payload(0x83, expected);
+  h.reply({0xA3, 0x51, 0});
   h.expect_music_update(1, 1, 100);
   CHECK(h.c.dreamview().connected() && !h.c.dreamview().failed());
   const auto count = h.sent.size();
@@ -1253,7 +1436,8 @@ void eighth_color_updates_existing_group() {
 }
 
 void empty_palette_updates_active_program() {
-  Harness h; h.connect_group();
+  Harness h;
+  h.connect_group();
   h.c.set_palette(RAINBOW, 0);
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 1, 0, 0, 100});
   h.confirm_mute();
@@ -1268,7 +1452,9 @@ void empty_palette_updates_active_program() {
 }
 
 void make_group_dark(Harness &h) {
-  h.connect_group(); h.c.dreamview().enable_music_control(); h.c.set_palette(RAINBOW, 0);
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
+  h.c.set_palette(RAINBOW, 0);
   CHECK(h.c.request_dreamview_music(11, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
   h.confirm_mute();
@@ -1277,10 +1463,13 @@ void make_group_dark(Harness &h) {
 }
 
 void dark_group_recovers_saved_brightness_after_restart() {
-  Harness old; make_group_dark(old);
+  Harness old;
+  make_group_dark(old);
   Harness reboot(false, 1, &old.flash, &old.brightness_flash);
-  reboot.c.dreamview().enable_music_control(); reboot.c.set_palette(RAINBOW, 0);
-  reboot.tick(); reboot.power(true);
+  reboot.c.dreamview().enable_music_control();
+  reboot.c.set_palette(RAINBOW, 0);
+  reboot.tick();
+  reboot.power(true);
   reboot.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   reboot.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   reboot.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2});
@@ -1295,29 +1484,40 @@ void dark_group_recovers_saved_brightness_after_restart() {
   reboot.c.set_palette(RAINBOW);
   reboot.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
   reboot.confirm_palette();
-  reboot.expect_music_update(11, 0, 100); reboot.confirm_brightness_restore();
+  reboot.expect_music_update(11, 0, 100);
+  reboot.confirm_brightness_restore();
   CHECK(reboot.c.dreamview().enabled() && !reboot.c.dreamview().failed());
 }
 
 void dark_group_disable_restores_brightness() {
-  Harness h; make_group_dark(h);
+  Harness h;
+  make_group_dark(h);
   CHECK(h.c.request_dreamview(Op::DISABLE, h.now));
-  h.confirm_disable(); h.confirm_brightness_restore();
+  h.confirm_disable();
+  h.confirm_brightness_restore();
   CHECK(!h.c.dreamview().enabled() && !h.brightness_flash.valid);
 }
 
 void failed_brightness_storage_prevents_muting() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control(); h.c.set_palette(RAINBOW, 0);
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
+  h.c.set_palette(RAINBOW, 0);
   CHECK(h.c.request_dreamview_music(11, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
   h.exchange({0xAA, 0x60, 3}, {0xAA, 0x60, 3, 100, 80});
-  const auto sent = h.sent.size(); h.storage_succeeds = false; h.tick();
+  const auto sent = h.sent.size();
+  h.storage_succeeds = false;
+  h.tick();
   CHECK(h.sent.size() == sent && h.c.dreamview().failed());
   CHECK(!h.c.dreamview().stored_brightness().valid);
 }
 
 void stop_during_brightness_read_avoids_muting() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control(); h.c.set_palette(RAINBOW, 0);
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
+  h.c.set_palette(RAINBOW, 0);
   CHECK(h.c.request_dreamview_music(11, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
   h.expect({0xAA, 0x60, 3});
@@ -1328,7 +1528,9 @@ void stop_during_brightness_read_avoids_muting() {
 }
 
 void last_color_disabled_before_palette_send_is_muted() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
   CHECK(h.c.request_dreamview_music(11, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
   h.c.set_palette(RAINBOW, 0);
@@ -1337,10 +1539,14 @@ void last_color_disabled_before_palette_send_is_muted() {
 }
 
 void color_enabled_during_brightness_read_avoids_dimming() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_music_control(); h.c.set_palette(RAINBOW, 0);
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_music_control();
+  h.c.set_palette(RAINBOW, 0);
   CHECK(h.c.request_dreamview_music(11, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
-  h.expect({0xAA, 0x60, 3}); h.c.set_palette(RAINBOW);
+  h.expect({0xAA, 0x60, 3});
+  h.c.set_palette(RAINBOW);
   h.reply({0xAA, 0x60, 3, 100, 80});
   CHECK(!h.c.dreamview().brightness_storage_pending());
   h.confirm_palette();
@@ -1348,17 +1554,24 @@ void color_enabled_during_brightness_read_avoids_dimming() {
 }
 
 void dark_group_power_off_preserves_dreamview() {
-  Harness h; make_group_dark(h);
-  auto off = h.c.state(); off.power = false; h.c.request(off);
+  Harness h;
+  make_group_dark(h);
+  auto off = h.c.state();
+  off.power = false;
+  h.c.request(off);
   h.expect_payload(0x83, pt_frame({0x33, 1, 0}));
-  h.power(false); const auto sent = h.sent.size(); h.tick();
+  h.power(false);
+  const auto sent = h.sent.size();
+  h.tick();
   CHECK(h.sent.size() == sent && !h.c.state().power);
   CHECK(h.c.dreamview().enabled());
   CHECK(h.brightness_flash.valid);
 }
 
 void restore_failure_retains_snapshot_and_queued_stop() {
-  Harness h; make_group_dark(h); h.c.set_palette(RAINBOW);
+  Harness h;
+  make_group_dark(h);
+  h.c.set_palette(RAINBOW);
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
   h.confirm_palette();
   h.expect_music_update(11, 0, 100);
@@ -1366,13 +1579,16 @@ void restore_failure_retains_snapshot_and_queued_stop() {
   CHECK(h.c.request_dreamview(Op::DISABLE, h.now));
   h.reply({0x33, 0x60, 3, 1});
   CHECK(h.c.dreamview().failed() && h.c.dreamview().stored_brightness().valid);
-  h.confirm_disable(); h.confirm_brightness_restore();
+  h.confirm_disable();
+  h.confirm_brightness_restore();
   CHECK(!h.c.dreamview().enabled() && !h.brightness_flash.valid);
 }
 
 void emptied_in_flight_palette_never_activates_before_muting() {
   for (bool after_ack : {false, true}) {
-    Harness h; h.connect_group(); h.c.dreamview().enable_music_control();
+    Harness h;
+    h.connect_group();
+    h.c.dreamview().enable_music_control();
     CHECK(h.c.request_dreamview_music(11, h.now));
     h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
     h.expect_payload(0x83, rainbow_payload());
@@ -1387,7 +1603,8 @@ void emptied_in_flight_palette_never_activates_before_muting() {
 }
 
 void carnival_variant_keeps_empty_palette_dark() {
-  Harness h; make_group_dark(h);
+  Harness h;
+  make_group_dark(h);
   CHECK(h.c.request_dreamview_music(21, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 1, 11, 0, 0, 100});
   h.confirm_black_palette();
@@ -1395,23 +1612,28 @@ void carnival_variant_keeps_empty_palette_dark() {
   CHECK(h.c.request_dreamview_music_variant(1, h.now));
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x29, 0, 0, 100});
   h.expect_music_update(0x29, 1, 100, 2);
-  const auto before = h.sent.size(); h.tick();
+  const auto before = h.sent.size();
+  h.tick();
   CHECK(h.sent.size() == before && h.brightness_flash.valid && h.c.dreamview().connected());
   // Saved nonzero levels are restored only when a palette color returns.
   h.c.set_palette(RAINBOW);
   h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x29, 0, 1, 100});
   h.confirm_palette();
-  h.expect_music_update(0x29, 1, 100, 2); h.confirm_brightness_restore();
+  h.expect_music_update(0x29, 1, 100, 2);
+  h.confirm_brightness_restore();
   CHECK(h.c.dreamview().music_effect() == 21 && h.c.dreamview().music_variant());
 }
 
 void master_brightness_keeps_latest_request() {
   const DreamViewStoredGroup stored{1, DreamViewStoredState::GROUP_APPLIED, 2, MEMBERS};
-  Harness h(false, 2, &stored); h.tick(); h.power(true);
+  Harness h(false, 2, &stored);
+  h.tick();
+  h.power(true);
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2, 2});
-  h.tick(); h.c.dreamview().enable_brightness_control();
+  h.tick();
+  h.c.dreamview().enable_brightness_control();
   CHECK(h.c.request_dreamview_brightness(6, h.now));
   h.expect({0x33, 0x60, 3, 6, 0});
   CHECK(h.c.request_dreamview_brightness(1, h.now));
@@ -1429,7 +1651,9 @@ void master_brightness_keeps_latest_request() {
 }
 
 void group_brightness_poll_reflects_native_app_changes() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_brightness_control();
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_brightness_control();
   for (uint8_t level : {100, 25}) {
     h.now += 5000;
     h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
@@ -1449,7 +1673,8 @@ void native_sensitivity_preserves_mode_palette_and_power() {
     Harness h(false, 2, &stored);
     h.c.restore_dreamview_power_pause(initial_paused);
     h.c.dreamview().enable_music_control();
-    h.tick(); h.power(!initial_paused);
+    h.tick();
+    h.power(!initial_paused);
     h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, uint8_t(!initial_paused)});
     h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
     h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, uint8_t(initial_paused ? 1 : 2), uint8_t(initial_paused ? 1 : 2)});
@@ -1458,9 +1683,12 @@ void native_sensitivity_preserves_mode_palette_and_power() {
     CHECK(h.c.dreamview().music_sensitivity() == 50);
     CHECK(!h.c.request_dreamview_music_sensitivity(101, h.now));
     if (immediate) {
-      auto off = h.c.state(); off.power = false; h.c.request(off);
-      h.expect_payload(0x83, pt_frame({0x33, 1, 0})); h.power(false);
-      CHECK(h.c.dreamview().enabled()); // Native enable poll still describes the preceding on-state.
+      auto off = h.c.state();
+      off.power = false;
+      h.c.request(off);
+      h.expect_payload(0x83, pt_frame({0x33, 1, 0}));
+      h.power(false);
+      CHECK(h.c.dreamview().enabled());  // Native enable poll still describes the preceding on-state.
     }
     if (paused) {
       CHECK(!h.c.request_dreamview_music(1, h.now));
@@ -1472,12 +1700,13 @@ void native_sensitivity_preserves_mode_palette_and_power() {
     for (uint8_t level : {0, 100}) {
       CHECK(h.c.request_dreamview_music_sensitivity(level, h.now));
       h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x29, 0, 1, previous});
-      CHECK(h.c.dreamview().music_sensitivity() == previous); // No optimistic report.
+      CHECK(h.c.dreamview().music_sensitivity() == previous);  // No optimistic report.
       h.exchange({0x33, 0x60, 2, 2, 0x29, 0, 1, level}, {0x33, 0x60, 2, uint8_t(paused ? 1 : 0)});
       h.exchange({0xAA, 0x60, 2}, {0xAA, 0x60, 2, 2, 0x29, 0, 1, level});
       h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, uint8_t(!paused)});
       h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, uint8_t(paused ? 1 : 2), uint8_t(paused ? 1 : 2)});
-      h.tick(); previous = level;
+      h.tick();
+      previous = level;
       CHECK(h.c.dreamview().music_sensitivity() == level);
       CHECK(h.c.state().power == !paused && h.c.dreamview_selected());
       CHECK(h.c.dreamview().music_effect() == 21 && h.c.dreamview().music_variant());
@@ -1497,7 +1726,8 @@ void power_paused_brightness_controls_preserve_off_state() {
     Harness h(false, 2, &stored);
     h.c.restore_dreamview_power_pause(paused);
     h.c.dreamview().enable_brightness_mode_control();
-    h.tick(); h.power(false);
+    h.tick();
+    h.power(false);
     h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 0});
     h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
     h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 1, 1});
@@ -1505,11 +1735,11 @@ void power_paused_brightness_controls_preserve_off_state() {
     h.exchange({0xAA, 0x60, 4}, {0xAA, 0x60, 4, 1});
     h.tick();
     CHECK(h.c.dreamview_selected() == paused);
-    CHECK(!h.c.request_dreamview_brightness(93, h.now, 1)); // Common mode rejects individual edits.
+    CHECK(!h.c.request_dreamview_brightness(93, h.now, 1));  // Common mode rejects individual edits.
     CHECK(h.c.request_dreamview_same_brightness(false, h.now) == paused);
     if (!paused) {
       CHECK(!h.c.request_dreamview_brightness(18, h.now, 0));
-      continue; // An explicitly disabled group must stay disabled.
+      continue;  // An explicitly disabled group must stay disabled.
     }
     const auto begin = h.sent.size();
     h.exchange({0x33, 0x60, 4, 0}, {0x33, 0x60, 4, 0});
@@ -1540,11 +1770,14 @@ void power_paused_brightness_controls_preserve_off_state() {
 
 void native_brightness_mode_and_individual_slots() {
   const DreamViewStoredGroup stored{1, DreamViewStoredState::GROUP_APPLIED, 2, MEMBERS};
-  Harness h(false, 2, &stored); h.tick(); h.power(true);
+  Harness h(false, 2, &stored);
+  h.tick();
+  h.power(true);
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 6}, {0xAA, 0x60, 6, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2, 2});
-  h.tick(); h.c.dreamview().enable_brightness_mode_control();
+  h.tick();
+  h.c.dreamview().enable_brightness_mode_control();
   h.now += 5000;
   h.exchange({0xAA, 0x60, 1}, {0xAA, 0x60, 1, 1});
   h.exchange({0xAA, 0x60, 5}, {0xAA, 0x60, 5, 2, 2});
@@ -1584,13 +1817,16 @@ void native_brightness_mode_and_individual_slots() {
 }
 
 void individual_brightness_keeps_empty_palette_dark() {
-  Harness h; make_group_dark(h); h.c.dreamview().enable_brightness_mode_control();
+  Harness h;
+  make_group_dark(h);
+  h.c.dreamview().enable_brightness_mode_control();
   CHECK(h.c.request_dreamview_same_brightness(false, h.now));
   h.exchange({0x33, 0x60, 4, 0}, {0x33, 0x60, 4, 0});
   h.exchange({0xAA, 0x60, 4}, {0xAA, 0x60, 4, 0});
   CHECK(h.c.request_dreamview_brightness(25, h.now, 1));
   const auto before = h.sent.size();
-  h.tick(); h.tick();
+  h.tick();
+  h.tick();
   CHECK(h.sent.size() == before);
   CHECK(h.brightness_flash.valid && h.brightness_flash.levels[0] == 100 && h.brightness_flash.levels[1] == 25);
   CHECK(h.c.dreamview().member_brightness(0) == 100 && h.c.dreamview().member_brightness(1) == 25);
@@ -1606,21 +1842,27 @@ void individual_brightness_keeps_empty_palette_dark() {
 }
 
 void master_and_participant_gains_are_separate_transactions() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_brightness_control();
-  auto target = h.c.state(); target.brightness = 20;
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_brightness_control();
+  auto target = h.c.state();
+  target.brightness = 20;
   h.c.request(target);
   CHECK(h.c.request_dreamview_brightness(20, h.now, 0));
   h.exchange({0x33, 0x60, 3, 20, 0}, {0x33, 0x60, 3, 0});
   h.exchange({0xAA, 0x60, 3}, {0xAA, 0x60, 3, 20, 100});
   // The group setting is not an acknowledgement of the master's LED gain.
   CHECK(h.c.state().brightness == 100);
-  h.expect_payload(0x87, {20}); h.receive(0xC2, {0, 20});
+  h.expect_payload(0x87, {20});
+  h.receive(0xC2, {0, 20});
   CHECK(h.c.state().brightness == 20 && h.c.dreamview().group_brightness() == 20);
   CHECK(h.c.dreamview_selected() && h.c.dreamview().connected());
 }
 
 void app_selection_refreshes_light_without_changed_levels() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_brightness_control();
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_brightness_control();
   const auto local = std::vector<uint8_t>{0, 0, 1, 14, 0, 0, 0, 0, 36, 19, 2, 0, 0};
   h.receive(0xC1, local);
   h.now += 5000;
@@ -1646,7 +1888,9 @@ void app_selection_refreshes_light_without_changed_levels() {
 }
 
 void group_brightness_readback_is_authoritative() {
-  Harness h; h.connect_group(); h.c.dreamview().enable_brightness_control();
+  Harness h;
+  h.connect_group();
+  h.c.dreamview().enable_brightness_control();
   CHECK(h.c.request_dreamview_brightness(6, h.now));
   h.exchange({0x33, 0x60, 3, 6, 0}, {0x33, 0x60, 3, 0});
   h.exchange({0xAA, 0x60, 3}, {0xAA, 0x60, 3, 5, 80});
@@ -1657,13 +1901,16 @@ void group_brightness_readback_is_authoritative() {
 
 void dimming_empty_palette_updates_recovery_without_lighting() {
   for (bool save_succeeds : {true, false}) {
-    Harness h; make_group_dark(h); h.c.dreamview().enable_brightness_control();
+    Harness h;
+    make_group_dark(h);
+    h.c.dreamview().enable_brightness_control();
     const auto previous = h.brightness_flash.levels;
     CHECK(h.c.request_dreamview_brightness(20, h.now));
     const auto before = h.sent.size();
     h.tick();
     CHECK(h.c.dreamview().brightness_storage_pending());
-    h.storage_succeeds = save_succeeds; h.tick();
+    h.storage_succeeds = save_succeeds;
+    h.tick();
     CHECK(h.sent.size() == before);  // No nonzero write may illuminate the empty palette.
     CHECK(h.c.dreamview().connected());
     CHECK(h.c.dreamview().group_brightness() == (save_succeeds ? 20 : previous[0]));
@@ -1684,7 +1931,8 @@ void dimming_empty_palette_updates_recovery_without_lighting() {
 }
 
 void real_rgb_color_change_still_exits_dreamview() {
-  Harness h; h.connect_group();
+  Harness h;
+  h.connect_group();
   h.receive(0xC1, {0, 0, 1, 100, 0, 0, 0, 0, 7, 82, 255, 0, 0});
   StaticRgbBrightness rgb;
   RgbLightValues requested{0.5f, 1.0f, 1.0f, 0.0f, 0.0f};
@@ -1698,7 +1946,8 @@ void native_dim_preserves_scaled_rgb_restore_and_color_intensity() {
   const State scaled{true, 14, 1, 12, 36, 0};
   const RgbLightValues restored{36.0f / 255, 1.0f, 7.0f / 255, 82.0f / 255, 1.0f};
   rgb.restore(restored);
-  auto dimmed = restored; dimmed.brightness = 0.8f;
+  auto dimmed = restored;
+  dimmed.brightness = 0.8f;
   CHECK(rgb.matches_logical_color(scaled, dimmed));
   dimmed.color_brightness = 0.5f;
   CHECK(!rgb.matches_logical_color(scaled, dimmed));
@@ -1720,21 +1969,23 @@ int main() {
        carnival_variant_preserves_program_sensitivity_and_palette},
       {"queued_effect_and_variant_are_merged_without_loss", queued_effect_and_variant_are_merged_without_loss},
       {"palette_reapply_preserves_carnival_and_native_variant", palette_reapply_preserves_carnival_and_native_variant},
-      {"master_brightness_keeps_latest_request",
-       master_brightness_keeps_latest_request},
+      {"master_brightness_keeps_latest_request", master_brightness_keeps_latest_request},
       {"group_brightness_readback_is_authoritative", group_brightness_readback_is_authoritative},
       {"native_sensitivity_preserves_mode_palette_and_power", native_sensitivity_preserves_mode_palette_and_power},
       {"power_paused_brightness_controls_preserve_off_state", power_paused_brightness_controls_preserve_off_state},
       {"native_brightness_mode_and_individual_slots", native_brightness_mode_and_individual_slots},
       {"individual_brightness_keeps_empty_palette_dark", individual_brightness_keeps_empty_palette_dark},
       {"app_selection_refreshes_light_without_changed_levels", app_selection_refreshes_light_without_changed_levels},
-      {"master_and_participant_gains_are_separate_transactions", master_and_participant_gains_are_separate_transactions},
+      {"master_and_participant_gains_are_separate_transactions",
+       master_and_participant_gains_are_separate_transactions},
       {"group_brightness_poll_reflects_native_app_changes", group_brightness_poll_reflects_native_app_changes},
-      {"dimming_empty_palette_updates_recovery_without_lighting", dimming_empty_palette_updates_recovery_without_lighting},
+      {"dimming_empty_palette_updates_recovery_without_lighting",
+       dimming_empty_palette_updates_recovery_without_lighting},
       {"real_rgb_color_change_still_exits_dreamview", real_rgb_color_change_still_exits_dreamview},
       {"native_dim_preserves_scaled_rgb_restore_and_color_intensity",
        native_dim_preserves_scaled_rgb_restore_and_color_intensity},
-      {"emptied_in_flight_palette_never_activates_before_muting", emptied_in_flight_palette_never_activates_before_muting},
+      {"emptied_in_flight_palette_never_activates_before_muting",
+       emptied_in_flight_palette_never_activates_before_muting},
       {"dark_group_power_off_preserves_dreamview", dark_group_power_off_preserves_dreamview},
       {"restore_failure_retains_snapshot_and_queued_stop", restore_failure_retains_snapshot_and_queued_stop},
       {"last_color_disabled_before_palette_send_is_muted", last_color_disabled_before_palette_send_is_muted},
@@ -1753,7 +2004,8 @@ int main() {
       {"startup_preserves_running_output_without_replay", startup_preserves_running_output_without_replay},
       {"app_managed_group_survives_changed_member_list", app_managed_group_survives_changed_member_list},
       {"app_managed_group_is_never_created_when_missing", app_managed_group_is_never_created_when_missing},
-      {"reconnect_preserves_native_palette_until_explicit_edit", reconnect_preserves_native_palette_until_explicit_edit},
+      {"reconnect_preserves_native_palette_until_explicit_edit",
+       reconnect_preserves_native_palette_until_explicit_edit},
       {"palette_edit_during_startup_is_not_lost", palette_edit_during_startup_is_not_lost},
       {"palette_failure_blocks_music_and_enable", palette_failure_blocks_music_and_enable},
       {"stop_during_palette_upload", stop_during_palette_upload},

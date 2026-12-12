@@ -28,10 +28,11 @@ void BarControls::request_bar(size_t index, bool on) {
   if (this->locked_)
     return;
   const uint8_t mask = bar_protocol::BAR_POWER_BITS[index];
-  if (on)
+  if (on) {
     this->desired_bars_ |= mask;
-  else
+  } else {
     this->desired_bars_ &= ~mask;
+  }
   this->bar_dirty_ |= mask;
   // Read both bits before a read-modify-write, including changes made by the app or buttons.
   this->bars_known_ = false;
@@ -215,7 +216,7 @@ bool BarControls::next(uint32_t now, bool connected, protocol::Packet &packet) {
     this->urgent_reports_ &= ~(1U << report);
     if (report != bar_protocol::POWER_REPORT) {
       const uint16_t report_mask = ((1U << bar_protocol::SEGMENTS_PER_REPORT) - 1)
-                                  << ((report - 1) * bar_protocol::SEGMENTS_PER_REPORT);
+                                   << ((report - 1) * bar_protocol::SEGMENTS_PER_REPORT);
       this->readback_segments_ = this->awaiting_readback_ & report_mask;
       this->awaiting_readback_ &= ~report_mask;
     }
@@ -250,9 +251,8 @@ void BarSegment::update_state(light::LightState *state) {
   };
   const uint8_t brightness =
       std::clamp<int>(std::lround(state->gamma_correct_lut(values.get_brightness()) * 100), 1, 100);
-  this->parent_->request_segment(this->index_,
-                                 {channel(values.get_red()), channel(values.get_green()), channel(values.get_blue()),
-                                  brightness});
+  this->parent_->request_segment(
+      this->index_, {channel(values.get_red()), channel(values.get_green()), channel(values.get_blue()), brightness});
   this->refresh_ = true;
 }
 
@@ -267,10 +267,9 @@ void BarSegment::report_bar_power(bool on) {
 }
 
 void BarSegment::report(const protocol::Segment &segment) {
-  if (this->state_ == nullptr ||
-      (this->known_ && !this->refresh_ && this->reported_.red == segment.red &&
-       this->reported_.green == segment.green && this->reported_.blue == segment.blue &&
-       this->reported_.brightness == segment.brightness))
+  if (this->state_ == nullptr || (this->known_ && !this->refresh_ && this->reported_.red == segment.red &&
+                                  this->reported_.green == segment.green && this->reported_.blue == segment.blue &&
+                                  this->reported_.brightness == segment.brightness))
     return;
   this->known_ = true;
   this->refresh_ = false;

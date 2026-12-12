@@ -89,8 +89,7 @@ class H6022ScenePresets {
     for (size_t offset = 0; offset < length; offset += 20) {
       const auto *record = data + offset;
       const uint8_t opcode = this->step_ == Step::COUNT ? 0x72 : 0x74;
-      if (record[0] != 0xAA || record[1] != opcode ||
-          (opcode == 0x74 && record[2] != this->page_))
+      if (record[0] != 0xAA || record[1] != opcode || (opcode == 0x74 && record[2] != this->page_))
         continue;
       uint8_t checksum = 0;
       for (size_t i = 0; i < 20; ++i)
@@ -102,7 +101,10 @@ class H6022ScenePresets {
       if (this->step_ == Step::COUNT) {
         if (record[3] > this->reading_.codes.size()) {
           this->read_failed_("Zu viele gespeicherte Szenen für die Abfrage");
-        } else if ((this->reading_.count = record[3]) == 0) {
+          return true;
+        }
+        this->reading_.count = record[3];
+        if (this->reading_.count == 0) {
           this->finish_read_();
         } else {
           this->page_ = 1;
@@ -114,18 +116,18 @@ class H6022ScenePresets {
           const auto *entry = record + 3 + 4 * (index - first);
           this->reading_.codes[index] = uint16_t(entry[0]) | uint16_t(entry[1]) << 8;
         }
-        if (first + 4 >= this->reading_.count)
+        if (first + 4 >= this->reading_.count) {
           this->finish_read_();
-        else
+        } else {
           ++this->page_;
+        }
       }
       return true;
     }
     return false;
   }
 
-  template<typename Sink>
-  bool service(uint32_t now, bool connected, bool locked, bool controller_busy, Sink &&send) {
+  template<typename Sink> bool service(uint32_t now, bool connected, bool locked, bool controller_busy, Sink &&send) {
     if (!connected) {
       if (this->step_ != Step::IDLE || this->known_)
         this->read_failed_("Verbindung zum Lampencontroller fehlt");
@@ -151,9 +153,9 @@ class H6022ScenePresets {
     if (controller_busy)
       return false;
     if (this->step_ == Step::COUNT || this->step_ == Step::PAGE) {
-      const auto packet = protocol::control_packet(
-          this->step_ == Step::COUNT ? std::array<uint8_t, 20>{0xAA, 0x72}
-                                     : std::array<uint8_t, 20>{0xAA, 0x74, this->page_});
+      const auto packet =
+          protocol::control_packet(this->step_ == Step::COUNT ? std::array<uint8_t, 20>{0xAA, 0x72}
+                                                              : std::array<uint8_t, 20>{0xAA, 0x74, this->page_});
       this->waiting_ = true;
       this->sent_at_ = now;
       send(packet.bytes.data(), packet.size);
@@ -204,13 +206,15 @@ class H6022ScenePresets {
 
     bool operator==(const SceneList &other) const { return this->count == other.count && this->codes == other.codes; }
     bool contains(uint16_t code) const {
-      return std::find(this->codes.begin(), this->codes.begin() + this->count, code) != this->codes.begin() + this->count;
+      return std::find(this->codes.begin(), this->codes.begin() + this->count, code) !=
+             this->codes.begin() + this->count;
     }
     bool complete() const {
-      for (size_t index = 0; index < this->count; ++index)
-        if (this->codes[index] == 0 ||
-            std::find(this->codes.begin(), this->codes.begin() + index, this->codes[index]) != this->codes.begin() + index)
+      for (size_t index = 0; index < this->count; ++index) {
+        if (this->codes[index] == 0 || std::find(this->codes.begin(), this->codes.begin() + index,
+                                                 this->codes[index]) != this->codes.begin() + index)
           return false;
+      }
       return true;
     }
   };
@@ -239,9 +243,10 @@ class H6022ScenePresets {
   }
   void read_failed_(const char *message) {
     this->known_ = false;
-    for (auto *entity : this->entities_)
+    for (auto *entity : this->entities_) {
       if (entity != nullptr)
         entity->invalidate();
+    }
     this->finish_(message);
   }
   void begin_read_(AfterRead after_read) {
@@ -263,9 +268,9 @@ class H6022ScenePresets {
         continue;
       const auto code = this->actual_.codes[i];
       const auto found = std::find(this->scene_codes_.begin(), this->scene_codes_.end(), code);
-      const size_t index = code == 0 ? this->scene_codes_.size() : found == this->scene_codes_.end()
-                                                                     ? this->scene_codes_.size() + 1
-                                                                     : found - this->scene_codes_.begin();
+      const size_t index = code == 0                           ? this->scene_codes_.size()
+                           : found == this->scene_codes_.end() ? this->scene_codes_.size() + 1
+                                                               : found - this->scene_codes_.begin();
       if (!entity->has_state() || entity->active_index() != index)
         entity->publish_state(index);
     }
@@ -280,8 +285,8 @@ class H6022ScenePresets {
         char summary[80]{};
         std::snprintf(summary, sizeof(summary), "%u Szenen gespeichert (%04X %04X %04X %04X %04X %04X)",
                       unsigned(this->actual_.count), unsigned(this->actual_.codes[0]), unsigned(this->actual_.codes[1]),
-                      unsigned(this->actual_.codes[2]), unsigned(this->actual_.codes[3]), unsigned(this->actual_.codes[4]),
-                      unsigned(this->actual_.codes[5]));
+                      unsigned(this->actual_.codes[2]), unsigned(this->actual_.codes[3]),
+                      unsigned(this->actual_.codes[4]), unsigned(this->actual_.codes[5]));
         this->finish_(summary);
         break;
       }
@@ -289,10 +294,11 @@ class H6022ScenePresets {
         this->prepare_replace_();
         break;
       case AfterRead::REMOVED:
-        if (this->actual_ == this->remaining_)
+        if (this->actual_ == this->remaining_) {
           this->schedule_(Step::ADD, AfterRead::ADDED, this->replacement_);
-        else
+        } else {
           this->finish_("Entfernen nicht bestätigt. Szenenliste prüfen");
+        }
         break;
       case AfterRead::ADDED:
         if (this->actual_ == this->desired_) {
@@ -307,12 +313,13 @@ class H6022ScenePresets {
         }
         break;
       case AfterRead::ORDERED:
-        if (this->actual_ == this->desired_)
+        if (this->actual_ == this->desired_) {
           this->finish_("Szenentaste gespeichert");
-        else if (this->actual_ == this->appended_(this->replacement_))
+        } else if (this->actual_ == this->appended_(this->replacement_)) {
           this->finish_("Szene hinzugefügt. Reihenfolge nicht bestätigt");
-        else
+        } else {
           this->finish_("Szenenliste weicht nach dem Umordnen ab");
+        }
         break;
       case AfterRead::RESTORED:
         if (this->actual_ == this->original_) {
@@ -325,12 +332,13 @@ class H6022ScenePresets {
         }
         break;
       case AfterRead::ORDER_RESTORED:
-        if (this->actual_ == this->original_)
+        if (this->actual_ == this->original_) {
           this->finish_("Änderung fehlgeschlagen. Ursprüngliche Szenenliste wiederhergestellt");
-        else if (this->actual_ == this->appended_(this->removed_))
+        } else if (this->actual_ == this->appended_(this->removed_)) {
           this->finish_("Szene wiederhergestellt. Ursprüngliche Reihenfolge nicht bestätigt");
-        else
+        } else {
           this->finish_("Szenenliste weicht nach der Wiederherstellung ab");
+        }
         break;
     }
   }
@@ -381,8 +389,17 @@ class H6022ScenePresets {
     const auto matrix = this->program_->matrix_parameter(code);
     if ((code > 0xFF && matrix.size == 0) || matrix.size > MAX_MATRIX_BYTES)
       return false;
-    const uint8_t entry[]{1, 0, 0x0B, 1, uint8_t(code), uint8_t(code >> 8), 0,
-                          uint8_t(matrix.size ? 0 : 0xFF), 5, uint8_t(matrix.size), uint8_t(matrix.size >> 8)};
+    const uint8_t entry[]{1,
+                          0,
+                          0x0B,
+                          1,
+                          uint8_t(code),
+                          uint8_t(code >> 8),
+                          0,
+                          uint8_t(matrix.size ? 0 : 0xFF),
+                          5,
+                          uint8_t(matrix.size),
+                          uint8_t(matrix.size >> 8)};
     const size_t size = matrix.size ? sizeof(entry) + matrix.size : 8;
     const size_t records = std::max<size_t>(2, (size + 16) / 17);
     const size_t payload_size = records * 20;

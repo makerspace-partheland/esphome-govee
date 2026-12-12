@@ -1,7 +1,9 @@
 # Native test with ESPHome's real light entities; no physical UART or lamp is accessed.
-# CXX enables USE_GOVEE_MUSIC_COLORS and a quoted GOVEE_H6076_VERSION string.
 esphome:
   name: music-color-test
+  build_flags:
+    - -DUSE_GOVEE_MUSIC_COLORS
+    - '-DGOVEE_H6076_VERSION=\"test\"'
   includes:
     - ../components/govee_h6076
     - music_color_light_test.h

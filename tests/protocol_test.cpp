@@ -33,8 +33,8 @@ static std::vector<uint8_t> bytes(const Packet &p) { return {p.bytes.begin(), p.
 // Build expected and incoming frames independently of protocol::encode().
 static std::vector<uint8_t> uart_fixture(uint8_t command, const std::vector<uint8_t> &payload) {
   const uint32_t length = payload.size();
-  std::vector<uint8_t> frame{0x55, 1, uint8_t(length), uint8_t(length >> 8), uint8_t(length >> 16),
-                             uint8_t(length >> 24), command};
+  std::vector<uint8_t> frame{
+      0x55, 1, uint8_t(length), uint8_t(length >> 8), uint8_t(length >> 16), uint8_t(length >> 24), command};
   frame.insert(frame.end(), payload.begin(), payload.end());
   frame.push_back(uint8_t(std::accumulate(frame.begin(), frame.end(), 0U)));
   return frame;
@@ -45,8 +45,8 @@ static constexpr std::array<uint8_t, 3> REQUESTED_RGB{177, 29, 214};
 static const std::vector<uint8_t> ON = uart_fixture(0x86, {1});
 static const std::vector<uint8_t> OFF = uart_fixture(0x86, {0});
 static const std::vector<uint8_t> SET_BRIGHTNESS = uart_fixture(0x87, {REQUESTED_BRIGHTNESS});
-static const std::vector<uint8_t> SET_COLOR = uart_fixture(0x88, {REQUESTED_RGB[0], REQUESTED_RGB[1], REQUESTED_RGB[2],
-                                                                0, 0});
+static const std::vector<uint8_t> SET_COLOR =
+    uart_fixture(0x88, {REQUESTED_RGB[0], REQUESTED_RGB[1], REQUESTED_RGB[2], 0, 0});
 static const std::vector<uint8_t> QUERY = uart_fixture(0x82, {});
 
 // Synthetic boot state and matching RGB acknowledgment.
@@ -1235,8 +1235,8 @@ static void custom_profile_motion_parameters() {
   CHECK(custom_music_profile(RAINBOW, 2, 5, 20).size == 0);
   CHECK(custom_music_profile(RAINBOW, 2, 5, 0, 2).size == 0);
   // Vary independent fields once each, plus one combined non-default profile.
-  for (const auto &values : {std::array<uint8_t, 3>{4, 0, 1}, {5, 0, 1}, {5, 20, 1},
-                             {5, 100, 1}, {5, 0, 5}, {4, 100, 5}}) {
+  for (const auto &values :
+       {std::array<uint8_t, 3>{4, 0, 1}, {5, 0, 1}, {5, 20, 1}, {5, 100, 1}, {5, 0, 5}, {4, 100, 5}}) {
     MusicSettings options;
     options.custom_direction = values[0];
     options.custom_idle_brightness = values[1];
@@ -2162,7 +2162,8 @@ static std::vector<uint8_t> unpack_palette_body(const Packet &packet) {
   for (size_t offset = 7; offset < packet.size - 1; offset += 20) {
     CHECK(packet.bytes[offset] == 0xA3);
     uint8_t sum = 0;
-    for (size_t i = 0; i < 20; ++i) sum ^= packet.bytes[offset + i];
+    for (size_t i = 0; i < 20; ++i)
+      sum ^= packet.bytes[offset + i];
     CHECK(sum == 0);
     body.insert(body.end(), packet.bytes.begin() + offset + 2, packet.bytes.begin() + offset + 19);
   }
@@ -2174,8 +2175,8 @@ static void variable_music_palette_sizes() {
   const auto chosen = active_palette(RAINBOW, 0b0101010);
   CHECK(chosen.size == 3);
   const auto hopping = unpack_palette_body(music_palette(0x33, chosen.colors, {}, chosen.size));
-  const std::vector<uint8_t> expected{1, 2, 0x41, 0x33, 3, 255, 127, 0, 0, 255, 0, 0, 255, 255,
-                                      255, 0, 0, 50, 0x62, 1, 3, 2, 6};
+  const std::vector<uint8_t> expected{1,   2,   0x41, 0x33, 3, 255, 127,  0, 0, 255, 0, 0,
+                                      255, 255, 255,  0,    0, 50,  0x62, 1, 3, 2,   6};
   CHECK(std::equal(expected.begin(), expected.end(), hopping.begin()));
   for (uint8_t count = 0; count <= 8; ++count) {
     const auto packed = active_palette(RAINBOW, (1U << count) - 1);
@@ -2192,7 +2193,7 @@ static void variable_music_palette_sizes() {
         if (count == 0) {
           CHECK(data[5] == 0 && data[6] == 0 && data[7] == 0);
           if (mode == 0x33 || mode == 0x98)
-            CHECK(data[8] == 0 && data[9] == 0 && data[10] == 0); // No colored background when all are off.
+            CHECK(data[8] == 0 && data[9] == 0 && data[10] == 0);  // No colored background when all are off.
         }
       }
     }
@@ -2200,7 +2201,9 @@ static void variable_music_palette_sizes() {
   CHECK(music_palette(0x30, RAINBOW, {}, 9).size == 0);
   CHECK(music_palette(0xFF, RAINBOW, {}, 9).size == 0);
   Palette eighth_only{};
-  eighth_only[21] = 0x12; eighth_only[22] = 0x34; eighth_only[23] = 0x56;
+  eighth_only[21] = 0x12;
+  eighth_only[22] = 0x34;
+  eighth_only[23] = 0x56;
   const auto compacted = active_palette(eighth_only, 0x80);
   CHECK(compacted.size == 1 && compacted.colors[0] == 0x12 && compacted.colors[1] == 0x34 &&
         compacted.colors[2] == 0x56);

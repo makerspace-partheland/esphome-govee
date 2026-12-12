@@ -58,10 +58,11 @@ inline void run_segment_light_tests() {
 #endif
   GoveeSegmentsEffect pattern("Segments");
   pattern.set_parent(&output);
-  lamp.add_effects({&pattern});
+  const std::array<light::LightEffect *, 1> effects{&pattern};
+  lamp.add_effects(effects.data(), effects.size());
   std::array<GoveeSegmentLight, 7> outputs;
-  std::array<light::LightState, 7> lights{{&outputs[0], &outputs[1], &outputs[2], &outputs[3],
-                                        &outputs[4], &outputs[5], &outputs[6]}};
+  std::array<light::LightState, 7> lights{
+      {&outputs[0], &outputs[1], &outputs[2], &outputs[3], &outputs[4], &outputs[5], &outputs[6]}};
   for (size_t i = 0; i < lights.size(); ++i) {
     outputs[i].set_parent(&pattern);
     outputs[i].set_segment_index(i);
@@ -108,8 +109,7 @@ inline void run_segment_light_tests() {
   pattern.set_segment(3, 0x402010, 80);
   float red, green, blue;
   lights[3].current_values_as_rgb(&red, &green, &blue);
-  check(std::abs(red - 64 / 255.0f * 0.8f) < 0.001f &&
-            std::abs(green - 32 / 255.0f * 0.8f) < 0.001f &&
+  check(std::abs(red - 64 / 255.0f * 0.8f) < 0.001f && std::abs(green - 32 / 255.0f * 0.8f) < 0.001f &&
             std::abs(blue - 16 / 255.0f * 0.8f) < 0.001f,
         "publishing a dim RGB color must preserve absolute channel intensity");
   pattern.set_segment(4, 0x000000, 100);
@@ -155,7 +155,8 @@ inline void run_segment_light_tests() {
   connected_lamp.set_default_transition_length(0);
   GoveeSegmentsEffect connected_pattern("Connected segments");
   connected_pattern.set_parent(&connected_output);
-  connected_lamp.add_effects({&connected_pattern});
+  const std::array<light::LightEffect *, 1> connected_effects{&connected_pattern};
+  connected_lamp.add_effects(connected_effects.data(), connected_effects.size());
   connected_lamp.call();
   connected_lamp.call();
   // Synthetic status: on, 20% master brightness, blue RGB; no device identity bytes.
@@ -190,7 +191,8 @@ inline void run_segment_light_tests() {
   GoveeSceneEffect running("Running light");
   running.set_parent(&running_output);
   running.set_running_light(render_running_light);
-  running_lamp.add_effects({&running});
+  const std::array<light::LightEffect *, 1> running_effects{&running};
+  running_lamp.add_effects(running_effects.data(), running_effects.size());
   running_lamp.call();
   running_lamp.call();
   running_bus.report(0xC1, {0, 0, 1, 20, 0, 0, 0, 0, 0, 0, 51, 0, 0});

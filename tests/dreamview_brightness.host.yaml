@@ -1,8 +1,10 @@
 # Native test with real ESPHome LightState; no hardware is accessed.
-# CXX must define USE_GOVEE_DREAMVIEW and a quoted GOVEE_H6076_VERSION.
 # The test header precedes the component directory for protected fixture access.
 esphome:
   name: dreamview-brightness-test
+  build_flags:
+    - -DUSE_GOVEE_DREAMVIEW
+    - '-DGOVEE_H6076_VERSION=\"test\"'
   includes:
     - dreamview_brightness_light_test.h
     - ../components/govee_h6076

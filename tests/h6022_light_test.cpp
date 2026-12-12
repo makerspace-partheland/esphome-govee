@@ -40,9 +40,7 @@ class TestUart final : public uart::UARTComponent {
   void check_logger_conflict() override {}
   uart::UARTFlushResult flush() override { return uart::UARTFlushResult::UART_FLUSH_RESULT_SUCCESS; }
 
-  void receive(uint8_t command, std::initializer_list<uint8_t> data) {
-    this->receive(command, std::span(data));
-  }
+  void receive(uint8_t command, std::initializer_list<uint8_t> data) { this->receive(command, std::span(data)); }
   void receive(uint8_t command, std::span<const uint8_t> data) {
     const auto frame = protocol::encode(command, data.data(), data.size());
     this->incoming_.insert(this->incoming_.end(), frame.bytes.begin(), frame.bytes.begin() + frame.size);
@@ -125,8 +123,8 @@ void test_scene_selection() {
     output.loop();
   };
   const auto status = [&](uint16_t code) {
-    std::array<uint8_t, 33> data{0, 0, 1, 50, 0, 0, 0, 0, 255, 0, 0, 0, 0,
-                                 0xAA, 5, 4, uint8_t(code), uint8_t(code >> 8)};
+    std::array<uint8_t, 33> data{
+        0, 0, 1, 50, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0xAA, 5, 4, uint8_t(code), uint8_t(code >> 8)};
     data.back() = 0xAA ^ 5 ^ 4 ^ uint8_t(code) ^ uint8_t(code >> 8);
     uart.receive(0xC1, data);
   };
@@ -247,9 +245,8 @@ void test_scene_presets() {
   auto advance = [&](uint32_t elapsed = 1, bool locked = false) {
     wire.clear();
     now += elapsed;
-    return presets.service(now, true, locked, false, [&](const uint8_t *data, size_t size) {
-      wire.assign(data, data + size);
-    });
+    return presets.service(now, true, locked, false,
+                           [&](const uint8_t *data, size_t size) { wire.assign(data, data + size); });
   };
   auto receive_record = [&](std::array<uint8_t, 20> data) {
     for (size_t i = 0; i < 19; ++i)
@@ -283,8 +280,8 @@ void test_scene_presets() {
   auto expect_add = [&](uint16_t code) {
     advance();
     const bool matrix = code == MATRIX_SCENE;
-    const auto prefix = std::array<uint8_t, 9>{0xA3, 0, 1, uint8_t(matrix ? 12 : 2), 0x0B, 1,
-                                              uint8_t(code), uint8_t(code >> 8), 0};
+    const auto prefix =
+        std::array<uint8_t, 9>{0xA3, 0, 1, uint8_t(matrix ? 12 : 2), 0x0B, 1, uint8_t(code), uint8_t(code >> 8), 0};
     check(wire.size() == (matrix ? 248 : 48) && wire[6] == 0x83 &&
               std::equal(prefix.begin(), prefix.end(), wire.begin() + 7),
           "the operation must upload exactly one scene entry");
@@ -332,8 +329,9 @@ void test_scene_presets() {
         "an external change must stop the local transaction");
   check(presets.replace(2, SECOND_DIRECT_SCENE), "the source variant must be checked against live inventory");
   read(external);
-  check(!advance() && wire.empty() && status.state == "Belegte Szenenvariante kann nicht sicher wiederhergestellt werden",
-        "an unknown source variant must never be removed");
+  check(
+      !advance() && wire.empty() && status.state == "Belegte Szenenvariante kann nicht sicher wiederhergestellt werden",
+      "an unknown source variant must never be removed");
   check(presets.replace(6, SECOND_DIRECT_SCENE), "locking must be checked at write time");
   read(external, 1, true);
   check(!advance(1, true) && wire.empty() && status.state == "DreamView sperrt Änderungen an den Szenentasten",
@@ -464,8 +462,8 @@ void test_dreamview_participant() {
   protocol::DreamViewStatusMaster sender;
   uint8_t generation = 0;
   const auto receive_group = [&](bool selected, bool active) {
-    const auto offer = sender.offer(auth, master, {++generation}, uint8_t(selected) | (uint8_t(active) << 1),
-                                   members, 1, millis());
+    const auto offer =
+        sender.offer(auth, master, {++generation}, uint8_t(selected) | (uint8_t(active) << 1), members, 1, millis());
     udp.packet_listeners_.call(std::span(offer.bytes.data(), offer.size));
     const auto &request = output.participant_.request_;
     const auto reply = sender.answer(auth, request.bytes.data(), request.size, millis());
@@ -476,7 +474,8 @@ void test_dreamview_participant() {
   segment_light.make_call().set_transition_length(0).set_rgb(1, 0, 0).perform();
   program.make_call().set_option("Static").perform();
   receive_group(true, true);
-  check(locked.state && running.has_state() && running.state, "a selected and connected H6022 must be locked and running");
+  check(locked.state && running.has_state() && running.state,
+        "a selected and connected H6022 must be locked and running");
   step(15180);
   check_no_control("joining DreamView must discard all queued local controls");
 
@@ -492,8 +491,8 @@ void test_dreamview_participant() {
   status(true);
   App.set_loop_component_start_time_(millis());
   output.loop();
-  check(!output.set_h6022_touch(true, 20, 0, 6, 0, 45, 55) &&
-            !output.set_h6022_wake(true, 7, 15, 2, 3, 55) && !output.set_h6022_timer(1, true, true, 12, 0, 1),
+  check(!output.set_h6022_touch(true, 20, 0, 6, 0, 45, 55) && !output.set_h6022_wake(true, 7, 15, 2, 3, 55) &&
+            !output.set_h6022_timer(1, true, true, 12, 0, 1),
         "a locked participant must reject direct scheduling writes");
   step(15350);
   check_no_control("requests during DreamView must not write to the UART");
@@ -520,9 +519,7 @@ void test_dreamview_participant() {
 
   program.make_call().set_option("Static").perform();
   step(196380);
-  check(uart.writes.size() == 1 && uart.writes.front()[6] == 0x88,
-        "a fresh program request must work after release");
-
+  check(uart.writes.size() == 1 && uart.writes.front()[6] == 0x88, "a fresh program request must work after release");
 }
 
 }  // namespace
@@ -581,11 +578,15 @@ void run_h6022_light_tests() {
   check(lamp.remote_values.get_blue() == 1.0f && std::abs(lamp.remote_values.get_brightness() - 0.15f) < 0.001f,
         "blue must retain its hue at 15 percent");
 
-  lamp.make_call().set_color_mode(light::ColorMode::COLOR_TEMPERATURE).set_color_temperature(1000000.0f / 2700).perform();
+  lamp.make_call()
+      .set_color_mode(light::ColorMode::COLOR_TEMPERATURE)
+      .set_color_temperature(1000000.0f / 2700)
+      .perform();
   expect_command(0x88, {0, 0, 0, 0x0A, 0x8C});
   uart.receive(0xC3, {0, 0, 0, 0, 0x0A, 0x8C});
   step();
-  check(lamp.remote_values.get_color_mode() == light::ColorMode::COLOR_TEMPERATURE, "2700 K must be published as tunable white");
+  check(lamp.remote_values.get_color_mode() == light::ColorMode::COLOR_TEMPERATURE,
+        "2700 K must be published as tunable white");
 
   lamp.make_call().set_color_temperature(1000000.0f / 6500).perform();
   expect_command(0x88, {0, 0, 0, 0x19, 0x64});
