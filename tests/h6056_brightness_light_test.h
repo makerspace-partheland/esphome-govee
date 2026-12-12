@@ -114,8 +114,7 @@ template<typename Check> void run_h6056_segment_write_tests(const Check &check) 
   expect(0xA5, 0, 1, "read back the ignored color after retry");
   read_segment(61, 70, 140, 100);
   expect_idle_or_query("give up after one unsuccessful retry");
-  check(std::abs(state.remote_values.get_brightness() - 0.61f) < 0.001f &&
-            state.remote_values.get_green() > 0.999f,
+  check(std::abs(state.remote_values.get_brightness() - 0.61f) < 0.001f && state.remote_values.get_green() > 0.999f,
         "the segment entity must publish the actual native values after a failed write");
 
   bars.request_segment(0, {120, 90, 70, 24});
@@ -172,8 +171,11 @@ inline void check_h6056_music_status(const auto &check) {
   uint8_t generation = 0;
   const auto update = [&](uint8_t flags) {
     auto offer = sender.offer(auth, master, {++generation}, flags, members, 1, now);
-    auto query = parent.participant_.request(auth, offer.bytes.data(), offer.size, now,
-        [&](protocol::DreamViewNonce &nonce) { nonce = {++generation}; return true; });
+    auto query =
+        parent.participant_.request(auth, offer.bytes.data(), offer.size, now, [&](protocol::DreamViewNonce &nonce) {
+          nonce = {++generation};
+          return true;
+        });
     auto reply = sender.answer(auth, query.bytes.data(), query.size, now);
     return parent.participant_.confirm(auth, reply.bytes.data(), reply.size, now);
   };
@@ -264,8 +266,8 @@ inline void check_h6056_segment_gamma(const esphome::light::LightState &gamma_so
   state.make_call().set_rgb(1, 0.5f, 0).set_color_brightness(0.5f).set_brightness(0.5f).perform();
 
   protocol::Packet packet;
-  check(bars.next(0, true, packet) && packet.bytes[6] == 0x83 && packet.bytes[10] == 1 &&
-            packet.bytes[11] == 64 && packet.bytes[12] == 16 && packet.bytes[13] == 0,
+  check(bars.next(0, true, packet) && packet.bytes[6] == 0x83 && packet.bytes[10] == 1 && packet.bytes[11] == 64 &&
+            packet.bytes[12] == 16 && packet.bytes[13] == 0,
         "gamma 2.0 must correct segment RGB amplitudes on the wire");
   check(bars.next(180, true, packet) && packet.bytes[6] == 0x83 && packet.bytes[10] == 2 && packet.bytes[11] == 25,
         "gamma 2.0 must correct the separate segment gain on the wire");

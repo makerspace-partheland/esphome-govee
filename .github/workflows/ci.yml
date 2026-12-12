@@ -1,0 +1,171 @@
+name: ESPHome CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+  schedule:
+    - cron: '17 5 * * 4'
+      timezone: Europe/Berlin
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: esphome-ci-${{ github.event.action == 'edited' && !github.event.changes.base && github.run_id || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ESPHOME_RULES: https://raw.githubusercontent.com/esphome/esphome/f8a417f03cf2f160e79df368782e69294d34527e
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+
+jobs:
+  checks:
+    name: Code und Konfiguration
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Änderungen gegenüber main prüfen
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          scope=full
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git diff --check "$BASE" HEAD
+            if git diff --quiet --no-renames "$BASE" HEAD -- . ':(exclude)*.md'; then
+              scope=docs
+            elif git diff --quiet --no-renames "$BASE" HEAD -- . ':(exclude)*.md' \
+                ':(exclude)examples/h6022/h6022.en.yaml' \
+                ':(exclude)examples/h6056/h6056.en.yaml' \
+                ':(exclude)examples/h6076/h6076.en.yaml'; then
+              scope=translations
+            fi
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+      - name: Stabile ESPHome-Version ermitteln
+        id: release
+        if: steps.scope.outputs.scope != 'docs'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api repos/esphome/esphome/releases/latest --jq '.tag_name')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.scope.outputs.scope != 'docs'
+        with:
+          python-version: '3.13'
+      - name: Python und C++ nach den ESPHome-Regeln prüfen
+        if: steps.scope.outputs.scope == 'full'
+        run: |
+          python -m pip install ruff==0.17.3 clang-format==23.1.3
+          curl -fsSL --retry 3 "$ESPHOME_RULES/pyproject.toml" -o "$RUNNER_TEMP/pyproject.toml"
+          curl -fsSL --retry 3 "$ESPHOME_RULES/.clang-format" -o "$RUNNER_TEMP/.clang-format"
+          ruff check --config "$RUNNER_TEMP/pyproject.toml" components .github/scripts
+          ruff format --check --config "$RUNNER_TEMP/pyproject.toml" components .github/scripts
+          git ls-files -z -- '*.h' '*.cpp' | xargs -0 clang-format --style="file:$RUNNER_TEMP/.clang-format" -n --Werror
+      - name: Gerätevorlagen, Übersetzungen und Fehlerfälle prüfen
+        if: steps.scope.outputs.scope != 'docs'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          python -m pip install "esphome==$VERSION"
+          esphome version
+          python .github/scripts/devices.py config
+
+  tests:
+    name: Funktionstests und C++-Analyse
+    needs: checks
+    if: needs.checks.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Vier C++-Tests und fünf ESPHome-Tests ausführen
+        env:
+          VERSION: ${{ needs.checks.outputs.version }}
+        run: |
+          python -m pip install "esphome==$VERSION" clang-tidy==23.1.4
+          esphome version
+          curl -fsSL --retry 3 "$ESPHOME_RULES/.clang-tidy" -o "$RUNNER_TEMP/.clang-tidy"
+          bash .github/scripts/host-tests.sh "$RUNNER_TEMP/.clang-tidy"
+
+  firmware:
+    name: Firmware für alle drei Modelle
+    needs: checks
+    if: needs.checks.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Standardvorlagen und Varianten mit Szenen und DreamView bauen
+        env:
+          VERSION: ${{ needs.checks.outputs.version }}
+        run: |
+          python -m pip install "esphome==$VERSION"
+          esphome version
+          python .github/scripts/devices.py compile
+
+  gate:
+    name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'PR-Beschreibung' || 'CI / Quality Gate' }}
+    if: always() && (github.event.action != 'edited' || github.event.changes.base != null)
+    needs: [checks, tests, firmware]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      SCOPE: ${{ needs.checks.outputs.scope }}
+      VERSION: ${{ needs.checks.outputs.version }}
+      CHECKS: ${{ needs.checks.result }}
+      TESTS: ${{ needs.tests.result }}
+      FIRMWARE: ${{ needs.firmware.result }}
+    steps:
+      - name: Erforderliche Ergebnisse prüfen
+        run: |
+          {
+            echo "## ESPHome CI"
+            echo "Geprüfter Stand: \`$GITHUB_SHA\`"
+            echo
+            echo "- Code und Konfiguration: $CHECKS"
+            echo "- Funktionstests und C++-Analyse: $TESTS"
+            echo "- Firmware: $FIRMWARE"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [[ "$CHECKS" == success ]] || exit 1
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == docs ]]; then
+            echo "Die Änderungen betreffen ausschließlich Markdown-Dateien." >> "$GITHUB_STEP_SUMMARY"
+            expected=skipped
+          else
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            echo "Geprüfte ESPHome-Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == translations ]]; then
+              echo "Die englischen Vorlagen stimmen technisch mit den deutschen überein." >> "$GITHUB_STEP_SUMMARY"
+              expected=skipped
+            else
+              [[ "$SCOPE" == full ]] || exit 1
+              expected=success
+            fi
+          fi
+          [[ "$TESTS" == "$expected" && "$FIRMWARE" == "$expected" ]] || exit 1

@@ -8,8 +8,8 @@ using namespace esphome::govee_h6076::protocol;
 
 int main() {
   // Synthetic addresses. The UART reply stores the bytes in reverse order.
-  const std::array<uint8_t, 20> reply{0xAA, 7, 6, 0x10, 0x44, 0x33, 0x22, 0x11, 0x02,
-                                      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFD};
+  const std::array<uint8_t, 20> reply{0xAA, 7, 6, 0x10, 0x44, 0x33, 0x22, 0x11, 0x02, 0,
+                                      0,    0, 0, 0,    0,    0,    0,    0,    0,    0xFD};
   const FrAddress own{0x02, 0x11, 0x22, 0x33, 0x44, 0x10};
   const FrAddress master{0x02, 0x11, 0x22, 0x33, 0x44, 0x20};
   const FrAddress other{0x02, 0x11, 0x22, 0x33, 0x44, 0x30};
@@ -28,9 +28,9 @@ int main() {
   reference_auth.set_key(reference_key);
   DreamViewStatusPacket reference_packet;
   reference_packet.bytes = {'H', 'i', ' ', 'T', 'h', 'e', 'r', 'e'};
-  const std::array<uint8_t, 32> reference_tag{
-      0xB0, 0x34, 0x4C, 0x61, 0xD8, 0xDB, 0x38, 0x53, 0x5C, 0xA8, 0xAF, 0xCE, 0xAF, 0x0B, 0xF1, 0x2B,
-      0x88, 0x1D, 0xC2, 0x00, 0xC9, 0x83, 0x3D, 0xA7, 0x26, 0xE9, 0x37, 0x6C, 0x2E, 0x32, 0xCF, 0xF7};
+  const std::array<uint8_t, 32> reference_tag{0xB0, 0x34, 0x4C, 0x61, 0xD8, 0xDB, 0x38, 0x53, 0x5C, 0xA8, 0xAF,
+                                              0xCE, 0xAF, 0x0B, 0xF1, 0x2B, 0x88, 0x1D, 0xC2, 0x00, 0xC9, 0x83,
+                                              0x3D, 0xA7, 0x26, 0xE9, 0x37, 0x6C, 0x2E, 0x32, 0xCF, 0xF7};
   assert(reference_auth.sign(reference_packet, 8));
   assert(std::equal(reference_tag.begin(), reference_tag.end(), reference_packet.bytes.begin() + 8));
 
@@ -40,15 +40,18 @@ int main() {
   DreamViewStatusMaster sender;
   StatusMembers members{own, other};
   uint8_t generation = 0;
-  auto nonce = [&](DreamViewNonce &out) { out = {++generation}; return true; };
+  auto nonce = [&](DreamViewNonce &out) {
+    out = {++generation};
+    return true;
+  };
   auto offer = [&](uint8_t flags, uint32_t now) {
     return sender.offer(auth, master, {++generation}, flags, members, 2, now);
   };
   const auto first = offer(7, 100);
   // Independent HMAC-SHA256 vector over the complete, encoded offer.
-  const std::array<uint8_t, 32> expected_tag{
-      0xBE, 0x59, 0xE7, 0x13, 0x40, 0x8A, 0x43, 0x38, 0xA6, 0x46, 0xF4, 0xD2, 0x9F, 0xD1, 0xD9, 0x42,
-      0xB2, 0x5B, 0xBA, 0x8C, 0x06, 0x27, 0xA5, 0x1D, 0xE9, 0x26, 0x3A, 0xF9, 0x49, 0xC9, 0x53, 0x3B};
+  const std::array<uint8_t, 32> expected_tag{0xBE, 0x59, 0xE7, 0x13, 0x40, 0x8A, 0x43, 0x38, 0xA6, 0x46, 0xF4,
+                                             0xD2, 0x9F, 0xD1, 0xD9, 0x42, 0xB2, 0x5B, 0xBA, 0x8C, 0x06, 0x27,
+                                             0xA5, 0x1D, 0xE9, 0x26, 0x3A, 0xF9, 0x49, 0xC9, 0x53, 0x3B};
   assert(first.size == 72 && std::equal(expected_tag.begin(), expected_tag.end(), first.bytes.begin() + 40));
   DreamViewParticipant participant, second;
   const auto request = [&](DreamViewParticipant &target, const DreamViewStatusPacket &msg, uint32_t now) {
@@ -173,9 +176,7 @@ int main() {
   controller.set_participant_locked(false);
   controller.request(target);
   bool switched_off = false;
-  controller.tick(5001, [&](const Packet &packet) {
-    switched_off = packet.bytes[6] == 0x86 && packet.bytes[7] == 0;
-  });
+  controller.tick(5001, [&](const Packet &packet) { switched_off = packet.bytes[6] == 0x86 && packet.bytes[7] == 0; });
   assert(switched_off);
   std::cout << "Authenticated DreamView exchanges, rejection, reboot, expiry and control locks passed\n";
 }

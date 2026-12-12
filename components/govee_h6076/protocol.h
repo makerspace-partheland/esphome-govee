@@ -360,12 +360,13 @@ inline Packet music_palette(uint8_t mode, const Palette &palette, const MusicSet
                             uint8_t palette_size = 7) {
   if (!palette_mode(mode) || palette_size > MUSIC_COLOR_COUNT)
     return {};
-  if (mode == 0xFF)
+  if (mode == 0xFF) {
     return custom_music_profile(
         palette, settings.custom_action_type, settings.custom_direction, settings.custom_idle_brightness,
         settings.custom_decay_speed, settings.custom_color_order, settings.custom_color_change,
         settings.custom_color_distribution, settings.custom_spot_length, settings.custom_brightness_shape,
         settings.custom_brightness_min, settings.custom_brightness_max, palette_size);
+  }
   if (settings.background_brightness > 50 || settings.piano_bars < 1 || settings.piano_bars > 14)
     return {};
   const uint32_t background =
@@ -457,9 +458,10 @@ inline bool valid_scene_body(const uint8_t *body, size_t size) {
       return false;
     offset += length;
   }
-  for (; offset < size; ++offset)
+  for (; offset < size; ++offset) {
     if (body[offset] != 0)
       return false;
+  }
   return true;
 }
 inline size_t scene_frame_count(size_t size) { return std::max<size_t>(2, (size + 3 + 16) / 17); }
@@ -472,14 +474,15 @@ inline Packet scene_upload_packet(const uint8_t *body, size_t size, size_t index
   uint8_t frame[20]{0xA3, uint8_t(index + 1 == count ? 0xFF : index)};
   for (size_t i = 0; i < 17; ++i) {
     const size_t offset = index * 17 + i;
-    if (offset == 0)
+    if (offset == 0) {
       frame[i + 2] = 1;
-    else if (offset == 1)
+    } else if (offset == 1) {
       frame[i + 2] = uint8_t(count);
-    else if (offset == 2)
+    } else if (offset == 2) {
       frame[i + 2] = 2;
-    else if (offset - 3 < size)
+    } else if (offset - 3 < size) {
       frame[i + 2] = body[offset - 3];
+    }
   }
   for (size_t i = 0; i < 19; ++i)
     frame[19] ^= frame[i];
@@ -615,7 +618,7 @@ class StaticRgbBrightness {
  public:
   template<typename Gamma = IdentityGamma>
   State request(State target, const RgbLightValues &values, Gamma correct = {}) {
-    this->requested_ = {StaticRgbBrightness::wire_values_(target, values, true, correct), values, true};
+    this->requested_ = {StaticRgbBrightness::wire_values(target, values, true, correct), values, true};
     this->restore_pending_ = false;
     return this->requested_.wire;
   }
@@ -638,9 +641,8 @@ class StaticRgbBrightness {
       this->restore_pending_ = false;
       // The unscaled color from the previous firmware can also be associated with the logical restore
       // on the first status update, without sending it again.
-      const auto previous_wire = StaticRgbBrightness::wire_values_({}, this->requested_.values, false, IdentityGamma{});
-      const auto previous_scaled =
-          StaticRgbBrightness::wire_values_({}, this->requested_.values, true, IdentityGamma{});
+      const auto previous_wire = StaticRgbBrightness::wire_values({}, this->requested_.values, false, IdentityGamma{});
+      const auto previous_scaled = StaticRgbBrightness::wire_values({}, this->requested_.values, true, IdentityGamma{});
       if ((same_color(wire, previous_wire) || same_color(wire, previous_scaled)) &&
           wire.brightness == previous_wire.brightness) {
         this->confirmed_ = {wire, this->requested_.values, true};
@@ -666,10 +668,11 @@ class StaticRgbBrightness {
       values.color_brightness = maximum / values.brightness;
     } else {
       // The previous hue cannot be reconstructed from black.
-      if (this->confirmed_.valid)
+      if (this->confirmed_.valid) {
         values = this->confirmed_.values;
-      else if (this->requested_.valid)
+      } else if (this->requested_.valid) {
         values = this->requested_.values;
+      }
       values.brightness = wire.brightness / 100.0f;
       if (wire.brightness != 0)
         values.color_brightness = 0;
@@ -709,7 +712,7 @@ class StaticRgbBrightness {
 
  private:
   template<typename Gamma>
-  static State wire_values_(State target, const RgbLightValues &values, bool scale_brightness, Gamma correct) {
+  static State wire_values(State target, const RgbLightValues &values, bool scale_brightness, Gamma correct) {
     target.brightness = static_cast<uint8_t>(std::lround(values.brightness * 100));
     const float brightness = scale_brightness ? values.brightness : 1.0f;
     const auto channel = [&](float value) {
@@ -746,8 +749,10 @@ class Controller {
     this->dirty_ = 0;
 #ifdef USE_GOVEE_H6076_RUNNING_LIGHT
     if (this->running_update_count_ == 0)
-#endif
       this->pending_ = 0;
+#else
+    this->pending_ = 0;
+#endif
     this->target_ = this->actual_;
     this->force_color_ = false;
     this->music_requested_ = this->scene_requested_ = this->segments_requested_ = false;
@@ -777,8 +782,7 @@ class Controller {
   }
   bool request_dreamview_music(uint8_t effect, uint32_t now) {
     if (!this->actual_.power || this->participant_locked_ || !this->connected(now) || this->dirty_ != 0 ||
-        this->sleep_dirty_ ||
-        this->sleep_may_be_active() || (this->sleep_tracking_ && !this->sleep_known_))
+        this->sleep_dirty_ || this->sleep_may_be_active() || (this->sleep_tracking_ && !this->sleep_known_))
       return false;
     return this->dreamview_.request_music_effect(effect);
   }
@@ -787,12 +791,11 @@ class Controller {
         this->sleep_may_be_active() || (this->sleep_tracking_ && !this->sleep_known_))
       return false;
     return this->dreamview_.request_music_sensitivity(sensitivity,
-                                                    this->dreamview_power_paused() && !this->target_.power);
+                                                      this->dreamview_power_paused() && !this->target_.power);
   }
   bool request_dreamview_music_variant(uint8_t variant, uint32_t now) {
     if (!this->actual_.power || this->participant_locked_ || !this->connected(now) || this->dirty_ != 0 ||
-        this->sleep_dirty_ ||
-        this->sleep_may_be_active() || (this->sleep_tracking_ && !this->sleep_known_))
+        this->sleep_dirty_ || this->sleep_may_be_active() || (this->sleep_tracking_ && !this->sleep_known_))
       return false;
     return this->dreamview_.request_music_variant(variant);
   }
@@ -812,8 +815,7 @@ class Controller {
     if (!this->connected(now) ||
         (operation == DreamView::Operation::ENABLE &&
          (this->dirty_ != 0 || (this->pending_ != 0 && !this->sent_dreamview_) || this->sleep_dirty_ ||
-          this->sleep_may_be_active() ||
-          (this->sleep_tracking_ && !this->sleep_known_))))
+          this->sleep_may_be_active() || (this->sleep_tracking_ && !this->sleep_known_))))
       return false;
     if (!this->dreamview_.request(operation))
       return false;
@@ -836,12 +838,10 @@ class Controller {
   }
 #endif
   bool native_mode_protected() const {
-    if (this->participant_locked_)
-      return true;
 #ifdef USE_GOVEE_DREAMVIEW
-    return this->dreamview_power_paused_ || this->dreamview_.protects_static();
+    return this->participant_locked_ || this->dreamview_power_paused_ || this->dreamview_.protects_static();
 #else
-    return false;
+    return this->participant_locked_;
 #endif
   }
   bool clock_synced() const { return this->clock_synced_; }
@@ -873,16 +873,14 @@ class Controller {
         this->sleep_maybe_active_ = sleep.enabled;
       } else if (decode_timers(record, 20, this->timers_)) {
         this->timers_known_ = true;
-      } else if (record[0] == 0xAA && record[1] == 0x30 && record[2] <= 1 &&
-                 record[3] < 24 && record[4] < 60 && record[5] < 24 && record[6] < 60 &&
-                 record[7] <= 100 && record[8] <= 100) {
+      } else if (record[0] == 0xAA && record[1] == 0x30 && record[2] <= 1 && record[3] < 24 && record[4] < 60 &&
+                 record[5] < 24 && record[6] < 60 && record[7] <= 100 && record[8] <= 100) {
         uint8_t checksum = 0;
         for (size_t i = 0; i < 20; ++i)
           checksum ^= record[i];
         if (checksum == 0)
           std::copy_n(record, 20, this->touch_record_.begin());
-      } else if (record[0] == 0xAA && record[1] == 0x12 &&
-                 (record[2] == 0 || record[2] == 1 || record[2] == 0xFF)) {
+      } else if (record[0] == 0xAA && record[1] == 0x12 && (record[2] == 0 || record[2] == 1 || record[2] == 0xFF)) {
         uint8_t checksum = 0;
         for (size_t i = 0; i < 20; ++i)
           checksum ^= record[i];
@@ -919,8 +917,8 @@ class Controller {
 
   const std::array<uint8_t, 20> &h6022_wake_record() const { return this->wake_record_; }
   Packet h6022_wake_packet(bool enabled, int hour, int minute, int repeat, int fade, int brightness) const {
-    if (this->wake_record_[0] != 0xAA || hour < 0 || hour > 23 || minute < 0 || minute > 59 ||
-        repeat < 0 || repeat > 128 || fade < 1 || fade > 60 || brightness < 1 || brightness > 100)
+    if (this->wake_record_[0] != 0xAA || hour < 0 || hour > 23 || minute < 0 || minute > 59 || repeat < 0 ||
+        repeat > 128 || fade < 1 || fade > 60 || brightness < 1 || brightness > 100)
       return {};
     auto frame = this->wake_record_;
     frame[0] = 0x33;
@@ -962,8 +960,7 @@ class Controller {
   bool sleep_cancel_failed() const { return this->sleep_blocked_; }
   bool start_sleep(const SleepSettings &settings) {
     if (this->participant_locked_ || !this->ready_ || !this->actual_.power || !this->target_.power ||
-        !valid_sleep_settings(settings) ||
-        this->sleep_blocked_ ||
+        !valid_sleep_settings(settings) || this->sleep_blocked_ ||
         (this->sleep_tracking_ && (!this->sleep_known_ || (this->sleep_requires_clock_ && !this->clock_synced_))))
       return false;
 #ifdef USE_GOVEE_DREAMVIEW
@@ -1057,8 +1054,9 @@ class Controller {
     if (size == 0) {
       if (scene > 255 || (!confirmed_direct && !valid_scene(uint8_t(scene))))
         return;
-    } else if (!valid_scene_body(body, size))
+    } else if (!valid_scene_body(body, size)) {
       return;
+    }
     this->end_dreamview_();
     this->cancel_sleep();
     this->scene_body_size_ = size;
@@ -1079,9 +1077,10 @@ class Controller {
   void start_segments(const Segments &segments) {
     if (this->participant_locked_)
       return;
-    for (const auto &segment : segments)
+    for (const auto &segment : segments) {
       if (segment.brightness > 100)
         return;
+    }
     this->begin_segments_();
     this->segments_ = segments;
 #ifdef USE_GOVEE_H6076_RUNNING_LIGHT
@@ -1181,7 +1180,8 @@ class Controller {
       this->dirty_ |= POWER;
     if (state.brightness != this->target_.brightness)
       this->dirty_ |= BRIGHTNESS;
-    if (update_color && !effect_requested() && (!same_color(state, this->target_) || (this->force_color_ && state.power)))
+    if (update_color && !effect_requested() &&
+        (!same_color(state, this->target_) || (this->force_color_ && state.power)))
       this->dirty_ |= COLOR;
     const State color = this->target_;
     this->target_ = state;
@@ -1275,11 +1275,12 @@ class Controller {
         if (this->sent_sleep_query_) {
           SleepStatus status;
           bool matched = false;
-          for (size_t offset = 0; offset < length; offset += 20)
+          for (size_t offset = 0; offset < length; offset += 20) {
             if (decode_sleep_status(data + offset, 20, status)) {
               matched = true;
               break;
             }
+          }
           if (!matched)
             return;
           this->sleep_status_ = status;
@@ -1338,7 +1339,8 @@ class Controller {
         bool foreign_reply_only = length != 0;
         bool rejected = false;
         for (size_t offset = 0; offset < length; offset += 20) {
-          if (data[offset + 1] == 0x60) {
+          // A status report does not acknowledge an effect command.
+          if (data[offset + 1] == 0x60 || data[offset] == 0xAA) {
             continue;
           }
           if (data[offset] == 0xA3 && (data[offset + 1] == 0x41 || data[offset + 1] == 0x42)) {
@@ -1347,8 +1349,6 @@ class Controller {
               foreign_reply_only = false;
               rejected |= data[offset + 3] != 0;
             }
-          } else if (data[offset] == 0xAA) {
-            continue;  // A status report does not acknowledge an effect command.
           } else if (data[offset] == 0x33 &&
                      (this->packet_.bytes[7] != 0x33 || data[offset + 1] != this->packet_.bytes[8])) {
             // For example, a delayed sleep response (33 11)
@@ -1373,14 +1373,15 @@ class Controller {
           return;
         }
         if (this->sent_generation_ == this->music_generation_) {
-          if (this->segments_requested_ && this->segment_index_ < this->segments_.size() - 1)
+          if (this->segments_requested_ && this->segment_index_ < this->segments_.size() - 1) {
             ++this->segment_index_;
-          else if (this->scene_requested_ && this->scene_body_size_ != 0 && this->scene_frame_ == 0)
+          } else if (this->scene_requested_ && this->scene_body_size_ != 0 && this->scene_frame_ == 0) {
             ++this->scene_frame_;
-          else if (this->music_requested_ && music_setup_required(this->music_mode_) && this->music_stage_ == 0)
+          } else if (this->music_requested_ && music_setup_required(this->music_mode_) && this->music_stage_ == 0) {
             this->music_stage_ = 1;
-          else
+          } else {
             this->dirty_ &= ~MUSIC;
+          }
         }
         this->failed_ = false;
       }
@@ -1455,14 +1456,14 @@ class Controller {
       this->request_timer_inventory();
     }
     this->last_status_ = now;
-    if (this->pending_ == 0x82 && command == 0xC1)
+    const bool full_status = command == 0xC1;
+    const bool poll_confirmed = this->pending_ == 0x82 && full_status;
+    const bool power_confirmed = this->pending_ == 0x86 && full_status && next.power == this->sent_.power;
+    const bool brightness_confirmed =
+        this->pending_ == 0x87 && (command == 0xC2 || full_status) && next.brightness == this->sent_.brightness;
+    if (poll_confirmed || power_confirmed || brightness_confirmed) {
       this->pending_ = 0;
-    else if (this->pending_ == 0x86 && command == 0xC1 && next.power == this->sent_.power)
-      this->pending_ = 0;
-    else if (this->pending_ == 0x87 && (command == 0xC2 || command == 0xC1) &&
-             next.brightness == this->sent_.brightness)
-      this->pending_ = 0;
-    else if (this->pending_ == 0x88 && (command == 0xC3 || command == 0xC1) && same_color(next, this->sent_)) {
+    } else if (this->pending_ == 0x88 && (command == 0xC3 || full_status) && same_color(next, this->sent_)) {
       this->pending_ = 0;
       this->force_color_ = false;
     }
@@ -1487,12 +1488,11 @@ class Controller {
   template<typename Sink> void tick(uint32_t now, Sink sink) {
 #ifdef USE_GOVEE_DREAMVIEW
     const bool automatic_before = this->dreamview_.automatic_configuration();
-    this->dreamview_.service(now, this->connected(now),
-                            !this->sleep_tracking_ || (this->sleep_known_ && !this->sleep_maybe_active_),
-                            !this->dreamview_power_paused_ || this->target_.power,
-                            this->dreamview_power_paused() && !this->target_.power);
-    if (this->dreamview_power_paused_ && this->target_.power && this->actual_.power &&
-        this->dreamview_.enabled() && !this->dreamview_.operation_pending())
+    this->dreamview_.service(
+        now, this->connected(now), !this->sleep_tracking_ || (this->sleep_known_ && !this->sleep_maybe_active_),
+        !this->dreamview_power_paused_ || this->target_.power, this->dreamview_power_paused() && !this->target_.power);
+    if (this->dreamview_power_paused_ && this->target_.power && this->actual_.power && this->dreamview_.enabled() &&
+        !this->dreamview_.operation_pending())
       this->dreamview_power_paused_ = false;
     if (!automatic_before && this->dreamview_.automatic_configuration()) {
       this->dreamview_previous_power_ = (this->dirty_ & POWER) ? this->target_.power : this->actual_.power;
@@ -1596,86 +1596,37 @@ class Controller {
       this->last_poll_ = now;
       return;
     }
+    const bool poll_due = uint32_t(now - this->last_poll_) >= POLL_INTERVAL_MS;
     if (this->participant_locked_) {
       // Participants keep reporting their wired FR state without sending local lighting commands.
-      if (uint32_t(now - this->last_poll_) >= POLL_INTERVAL_MS) {
+      if (poll_due) {
         this->last_poll_ = now;
         sink(encode(0x82));
       }
       return;
     }
-    uint8_t command = 0;
-    if (!this->ready_ && uint32_t(now - this->last_poll_) >= POLL_INTERVAL_MS) {
-      command = 0x82;
-      this->last_poll_ = now;
-    } else if (!this->ready_)
-      return;
-    // Ending native synchronization can restore the FR's previous on-state.
-    // Complete that transaction before the final power-off command.
-    else if (this->dirty_ & POWER && !this->target_.power
-#ifdef USE_GOVEE_DREAMVIEW
-             && !this->dreamview_.operation_pending()
-#endif
-    )
-      command = 0x86;
-#ifdef USE_GOVEE_DREAMVIEW
-    else if (this->dreamview_.has_packet() && this->connected(now))
-      command = (this->dirty_ & POWER) && this->target_.power ? 0x86 : 0x83;
-#endif
-    else if (this->sleep_query_dirty_)
-      command = 0x83;
-    else if (this->inventory_stage_ != 0)
-      command = 0x83;
-    else if (this->clock_dirty_)
-      command = 0x83;
-    else if (this->sleep_dirty_
-#ifdef USE_GOVEE_DREAMVIEW
-             && !this->sleep_waiting_for_dreamview_
-#endif
-    )
-      command = 0x83;
-    else if (this->sleep_blocked_) {
-      if (uint32_t(now - this->last_poll_) < POLL_INTERVAL_MS)
+    const uint8_t command = this->next_command_(now, poll_due);
+    if (command == 0x82) {
+      if (!poll_due)
         return;
+      this->last_poll_ = now;
       // Pending light commands keep busy() true. After the full status, also reread
       // the sleep status without interrupting the connection check.
-      if (this->sleep_tracking_)
+      if (this->ready_ && this->sleep_blocked_ && this->sleep_tracking_)
         this->sleep_query_dirty_ = true;
-      command = 0x82;
-      this->last_poll_ = now;
-    } else if (this->native_mode_protected() && (this->dirty_ & (COLOR | MUSIC))) {
-      // A failed disable must not be bypassed by a queued mode/color command.
-      if (uint32_t(now - this->last_poll_) < POLL_INTERVAL_MS)
-        return;
-      command = 0x82;
-      this->last_poll_ = now;
-    } else if (this->dirty_ & COLOR)
-      command = 0x88;
-    else if (this->dirty_ & BRIGHTNESS)
-      command = 0x87;
-    else if (this->dirty_ & POWER)
-      command = 0x86;
-    else if ((this->dirty_ & MUSIC) && this->target_.power
-#ifdef USE_GOVEE_H6076_RUNNING_LIGHT
-             && !this->running_light_requested()
-#endif
-    )
-      command = 0x83;
-    else if (uint32_t(now - this->last_poll_) >= POLL_INTERVAL_MS) {
-      command = 0x82;
-      this->last_poll_ = now;
     }
     if (command == 0) {
 #ifdef USE_GOVEE_H6076_RUNNING_LIGHT
       if (this->running_light_requested() && this->actual_.power && this->target_.power && this->connected(now) &&
-          !this->native_mode_protected() && uint32_t(now - this->running_last_sample_at_) >= RUNNING_LIGHT_INTERVAL_MS &&
-          !ack_window_active_(now, this->running_drain_at_) && !ack_window_active_(now, this->abandoned_effect_at_))
+          !this->native_mode_protected() &&
+          uint32_t(now - this->running_last_sample_at_) >= RUNNING_LIGHT_INTERVAL_MS &&
+          !ack_window_active(now, this->running_drain_at_) && !ack_window_active(now, this->abandoned_effect_at_))
         this->send_running_light_(now, sink);
 #endif
       return;
     }
 #ifdef USE_GOVEE_H6076_RUNNING_LIGHT
-    if (command == 0x83 && ack_window_active_(now, this->running_drain_at_))
+    if (command == 0x83 && ack_window_active(now, this->running_drain_at_))
       return;
 #endif
     this->sent_ = this->target_;
@@ -1708,7 +1659,7 @@ class Controller {
         this->packet_ = this->dreamview_.packet(now);
       } else
 #endif
-      if (this->sleep_query_dirty_) {
+          if (this->sleep_query_dirty_) {
         this->sent_sleep_query_ = true;
         this->packet_ = sleep_query_packet();
       } else if (this->inventory_stage_ != 0) {
@@ -1732,18 +1683,20 @@ class Controller {
         if (this->segments_requested_) {
           this->packet_ = segment_packet(this->segment_index_, this->segments_[this->segment_index_]);
         } else if (this->scene_requested_) {
-          if (this->scene_body_size_ != 0 && this->scene_frame_ == 0)
+          if (this->scene_body_size_ != 0 && this->scene_frame_ == 0) {
             this->packet_ = scene_upload(this->scene_body_.data(), this->scene_body_size_);
-          else
+          } else {
             this->packet_ = scene_packet(this->scene_id_, true);
-        } else if (music_setup_required(this->sent_mode_) && this->music_stage_ == 0)
+          }
+        } else if (music_setup_required(this->sent_mode_) && this->music_stage_ == 0) {
           // Mode 0 initializes the default palette.
-          this->packet_ = initialize_music_palette(this->sent_mode_)
-                              ? music_packet(0, this->sent_sensitivity_)
-                              : music_palette(this->sent_mode_, this->palette_, this->music_settings_,
-                                              this->palette_size_);
-        else
+          this->packet_ =
+              initialize_music_palette(this->sent_mode_)
+                  ? music_packet(0, this->sent_sensitivity_)
+                  : music_palette(this->sent_mode_, this->palette_, this->music_settings_, this->palette_size_);
+        } else {
           this->packet_ = music_packet(this->sent_mode_, this->sent_sensitivity_, this->music_settings_);
+        }
       }
     } else {
       this->packet_ = encode(command, data, length);
@@ -1764,6 +1717,44 @@ class Controller {
 
  private:
   enum : uint8_t { POWER = 1, BRIGHTNESS = 2, COLOR = 4, MUSIC = 8 };
+  uint8_t next_command_(uint32_t now, bool poll_due) const {
+    if (!this->ready_)
+      return 0x82;
+    bool power_off = (this->dirty_ & POWER) && !this->target_.power;
+    bool send_sleep = this->sleep_dirty_;
+#ifdef USE_GOVEE_DREAMVIEW
+    // Ending native synchronization can restore the FR's previous on-state.
+    // Complete that transaction before the final power-off command.
+    power_off = power_off && !this->dreamview_.operation_pending();
+    send_sleep = send_sleep && !this->sleep_waiting_for_dreamview_;
+#endif
+    if (power_off)
+      return 0x86;
+#ifdef USE_GOVEE_DREAMVIEW
+    if (this->dreamview_.has_packet() && this->connected(now))
+      return (this->dirty_ & POWER) && this->target_.power ? 0x86 : 0x83;
+#endif
+    if (this->sleep_query_dirty_ || this->inventory_stage_ != 0 || this->clock_dirty_ || send_sleep)
+      return 0x83;
+    // A failed disable must not be bypassed by a queued mode/color command.
+    if (this->sleep_blocked_ || (this->native_mode_protected() && (this->dirty_ & (COLOR | MUSIC))))
+      return 0x82;
+    if (this->dirty_ & COLOR)
+      return 0x88;
+    if (this->dirty_ & BRIGHTNESS)
+      return 0x87;
+    if (this->dirty_ & POWER)
+      return 0x86;
+    if ((this->dirty_ & MUSIC) && this->target_.power
+#ifdef USE_GOVEE_H6076_RUNNING_LIGHT
+        && !this->running_light_requested()
+#endif
+    ) {
+      return 0x83;
+    }
+    return poll_due ? 0x82 : 0;
+  }
+
   void begin_segments_() {
     this->end_dreamview_();
     this->cancel_sleep();
@@ -1785,10 +1776,11 @@ class Controller {
   void cancel_running_light_(bool failed = false) {
     this->segments_requested_ = false;
     this->dirty_ &= ~MUSIC;
-    if (failed)
+    if (failed) {
       this->music_failed_ = this->failed_ = true;
-    else
+    } else {
       this->music_cancelled_ = true;
+    }
   }
   void expire_running_update_(uint32_t now) {
     const bool current = this->running_light_requested() && this->sent_generation_ == this->music_generation_;
@@ -1822,14 +1814,15 @@ class Controller {
         checksum ^= record[i];
       if (checksum != 0)
         continue;
-      if (record[2] == 0x15)
+      if (record[2] == 0x15) {
         this->running_mode_confirmed_ = true;
-      else if (this->running_mode_confirmed_)
+      } else if (this->running_mode_confirmed_) {
         this->cancel_running_light_();
+      }
       return;
     }
   }
-  static bool ack_window_active_(uint32_t now, std::optional<uint32_t> &sent_at) {
+  static bool ack_window_active(uint32_t now, std::optional<uint32_t> &sent_at) {
     if (sent_at && uint32_t(now - *sent_at) >= ACK_TIMEOUT_MS)
       sent_at.reset();
     return sent_at.has_value();
@@ -1866,8 +1859,10 @@ class Controller {
         int delta = 766;  // Initialize unknown segments before refining confirmed colors.
         if (this->running_known_ & (1U << index)) {
           delta = 0;
-          for (const unsigned shift : {0, 8, 16})
-            delta += std::abs(int(uint8_t(frame[index] >> shift)) - int(uint8_t(this->running_colors_[index] >> shift)));
+          for (const unsigned shift : {0, 8, 16}) {
+            delta +=
+                std::abs(int(uint8_t(frame[index] >> shift)) - int(uint8_t(this->running_colors_[index] >> shift)));
+          }
         }
         if (delta > best_delta) {
           best_delta = delta;

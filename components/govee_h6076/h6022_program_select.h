@@ -49,7 +49,8 @@ class H6022ProgramSelect final : public select::Select {
  public:
   void set_codes(const std::vector<uint32_t> &codes) {
     this->codes_ = codes;
-    const auto last_music = std::find_if(codes.rbegin(), codes.rend(), [](uint32_t code) { return code >> 16 == 0x13; });
+    const auto last_music =
+        std::find_if(codes.rbegin(), codes.rend(), [](uint32_t code) { return code >> 16 == 0x13; });
     this->settings_.resize(last_music.base() - codes.begin());
   }
   void add_scene_upload(uint16_t code, const uint8_t *data, size_t size, uint16_t matrix_parameter_size = 0) {
@@ -68,9 +69,10 @@ class H6022ProgramSelect final : public select::Select {
   };
 
   MatrixParameter matrix_parameter(uint16_t code) const {
-    for (const auto &scene : this->scene_uploads_)
+    for (const auto &scene : this->scene_uploads_) {
       if (scene.code == code)
         return {scene.data, scene.matrix_parameter_size};
+    }
     return {nullptr, 0};
   }
 #endif
@@ -91,9 +93,10 @@ class H6022ProgramSelect final : public select::Select {
 #ifdef USE_H6022_SENSITIVITY
   void set_sensitivity_entity(H6022SensitivityNumber *entity) { this->sensitivity_entity_ = entity; }
   void request_sensitivity(uint8_t level) {
-    if (!this->locked_ && this->has_state() && (this->codes_[this->active_index().value()] >> 16) == 0x13) {
+    const auto index = this->active_index();
+    if (!this->locked_ && index && (this->codes_[*index] >> 16) == 0x13) {
       this->requested_level_ = level;
-      this->pending_ = this->active_index().value();
+      this->pending_ = index;
     }
   }
 #endif
@@ -101,7 +104,7 @@ class H6022ProgramSelect final : public select::Select {
 #ifdef USE_H6022_MUSIC_VARIANT
   void set_calm_switch(H6022CalmSwitch *entity) { this->calm_switch_ = entity; }
   void request_calm(bool calm) {
-    if (this->has_state() && this->codes_[this->active_index().value()] == 0x130038) {
+    if (const auto index = this->active_index(); index && this->codes_[*index] == 0x130038) {
       this->request_music_variant(calm);
     }
   }
@@ -113,10 +116,9 @@ class H6022ProgramSelect final : public select::Select {
 #endif
 
   bool request_music_variant(bool enabled) {
-    if (this->locked_ || !this->editable_music_())
+    if (this->locked_ || !this->queue_palette_())
       return false;
     this->requested_variant_ = enabled;
-    this->queue_palette_();
     return true;
   }
 
@@ -124,8 +126,7 @@ class H6022ProgramSelect final : public select::Select {
     if (this->locked_)
       return;
     this->palette_ = palette;
-    if (this->editable_music_())
-      this->queue_palette_();
+    this->queue_palette_();
   }
 
   void receive(const uint8_t *data, size_t length) {
@@ -192,8 +193,9 @@ class H6022ProgramSelect final : public select::Select {
       }
       if (!this->has_state() || this->active_index() != index)
         this->publish_state(index);
-    } else
+    } else {
       this->invalidate_selection_();
+    }
   }
 
   bool receive_scene_reply(const uint8_t *data, size_t length, uint32_t now) {
@@ -344,25 +346,23 @@ class H6022ProgramSelect final : public select::Select {
     }
   }
 
-  bool editable_music_() const {
-    if (!this->has_state())
+  bool queue_palette_() {
+    const auto index = this->active_index();
+    if (!index)
       return false;
-    switch (this->codes_[this->active_index().value()]) {
+    switch (this->codes_[*index]) {
       case 0x130038:  // Rhythmus
       case 0x130039:  // Energie
       case 0x130054:  // Spektrum
       case 0x130055:  // Farbmalerei
       case 0x130065:  // Meteorregen: rechts/links
       case 0x130033:  // Hüpfen
+        this->palette_dirty_ = true;
+        this->pending_ = index;
         return true;
       default:
         return false;
     }
-  }
-
-  void queue_palette_() {
-    this->palette_dirty_ = true;
-    this->pending_ = this->active_index().value();
   }
 
   std::optional<bool> requested_variant_;

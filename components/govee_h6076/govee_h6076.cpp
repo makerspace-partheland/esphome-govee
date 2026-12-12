@@ -50,13 +50,14 @@ void GoveeMusicColorLight::update_state(light::LightState *state) {
   // Preserve the color independently of the requested switch state. During an
   // off transition the slot must disappear, not fade into an extra black entry.
   const auto channel = [state, &values](float value) {
-    return static_cast<uint8_t>(std::lround(state->gamma_correct_lut(
-        value * values.get_brightness() * values.get_color_brightness()) * 255));
+    return static_cast<uint8_t>(
+        std::lround(state->gamma_correct_lut(value * values.get_brightness() * values.get_color_brightness()) * 255));
   };
   this->controlling_ = true;
-  this->parent_->set_music_color(this->color_index_, (uint32_t(channel(values.get_red())) << 16) |
-                                                       (uint32_t(channel(values.get_green())) << 8) |
-                                                       channel(values.get_blue()), state->remote_values.is_on());
+  this->parent_->set_music_color(this->color_index_,
+                                 (uint32_t(channel(values.get_red())) << 16) |
+                                     (uint32_t(channel(values.get_green())) << 8) | channel(values.get_blue()),
+                                 state->remote_values.is_on());
   this->controlling_ = false;
 }
 
@@ -97,8 +98,8 @@ void GoveeSegmentLight::update_state(light::LightState *state) {
   const auto channel = [state, &values](float value) {
     return static_cast<uint8_t>(std::lround(state->gamma_correct_lut(value * values.get_color_brightness()) * 255));
   };
-  const uint32_t color = (uint32_t(channel(values.get_red())) << 16) |
-                         (uint32_t(channel(values.get_green())) << 8) | channel(values.get_blue());
+  const uint32_t color = (uint32_t(channel(values.get_red())) << 16) | (uint32_t(channel(values.get_green())) << 8) |
+                         channel(values.get_blue());
   const uint8_t brightness =
       values.is_on() ? static_cast<uint8_t>(std::lround(state->gamma_correct_lut(values.get_brightness()) * 100)) : 0;
   this->controlling_ = true;
@@ -143,16 +144,14 @@ void GoveeSegmentLight::publish_segment(const protocol::Segment &segment, bool a
   this->publishing_ = false;
 }
 
-void GoveeSegmentsEffect::init() {
-  this->state_->add_remote_values_listener(this);
-}
+void GoveeSegmentsEffect::init() { this->state_->add_remote_values_listener(this); }
 
 void GoveeSegmentsEffect::control_segment(size_t index, uint32_t color, uint8_t brightness) {
   this->set_segment(index, color, brightness);
   if (this->state_ == nullptr || (brightness == 0 && !this->active_))
     return;
   const bool any_on = std::any_of(this->segments_.begin(), this->segments_.end(),
-                                [](const protocol::Segment &segment) { return segment.brightness != 0; });
+                                  [](const protocol::Segment &segment) { return segment.brightness != 0; });
   auto call = this->state_->make_call();
   call.set_state(any_on);
   if (any_on)
@@ -238,7 +237,8 @@ void GoveeLight::setup() {
         this->service_dreamview_status_(now);
         return;
       }
-      const auto request = this->participant_.request(this->status_auth_, data.data(), data.size(), now,
+      const auto request = this->participant_.request(
+          this->status_auth_, data.data(), data.size(), now,
           [this](protocol::DreamViewNonce &nonce) { return this->next_status_nonce_(nonce); });
       if (request.size != 0)
         this->status_transport_->send_packet(request.bytes.data(), request.size);
@@ -257,8 +257,8 @@ void GoveeLight::setup() {
         this->state_->get_object_id_hash() ^ 0x476F7642U);
     protocol::DreamViewStoredBrightness brightness;
     this->dreamview_brightness_preference_.load(&brightness);
-    this->controller_.dreamview().set_members(
-        this->dreamview_members_, this->dreamview_member_count_, stored, brightness);
+    this->controller_.dreamview().set_members(this->dreamview_members_, this->dreamview_member_count_, stored,
+                                              brightness);
     this->dreamview_power_preference_ = global_preferences->make_preference<protocol::DreamViewStoredPowerPause>(
         this->state_->get_object_id_hash() ^ 0x476F7650U);
     protocol::DreamViewStoredPowerPause power;
@@ -306,7 +306,7 @@ light::LightTraits GoveeLight::get_traits() {
   light::LightTraits traits;
   if (this->is_h6056_() || this->is_h6022_()) {
     traits.set_supported_color_modes({light::ColorMode::RGB, light::ColorMode::COLOR_TEMPERATURE});
-    traits.set_min_mireds(1000000.0f / this->MAX_WHITE_TEMPERATURE);
+    traits.set_min_mireds(1000000.0f / MAX_WHITE_TEMPERATURE);
     traits.set_max_mireds(1000000.0f / this->warm_white_kelvin_());
   } else {
     // The H6076 has a fixed warm-white light source (2200 K).
@@ -329,8 +329,8 @@ void GoveeLight::queue_group_brightness_(uint8_t brightness) {
 protocol::State GoveeLight::h6056_color_(light::LightState *state) const {
   const auto &values = state->current_values;
   if (values.get_color_mode() == light::ColorMode::COLOR_TEMPERATURE) {
-    const auto temperature = std::clamp<int>(std::lround(values.get_color_temperature_kelvin()),
-                                             this->WHITE_TEMPERATURE, this->MAX_WHITE_TEMPERATURE);
+    const auto temperature =
+        std::clamp<int>(std::lround(values.get_color_temperature_kelvin()), WHITE_TEMPERATURE, MAX_WHITE_TEMPERATURE);
     return {false, 0, 0, 0, 0, uint16_t(temperature)};
   }
   const auto channel = [state, &values](float value) -> uint8_t {
@@ -374,9 +374,9 @@ void GoveeLight::receive_h6056_music_status_(const uint8_t *data, size_t length,
 
   // The native C1 main-mode byte changed when the App applied a local music program.
   // Opening the music tab alone left the static color mode unchanged.
-  constexpr uint8_t SCENE_MODE = 0x01;
-  constexpr uint8_t LOCAL_MUSIC_MODE = 0x04;
-  constexpr uint8_t COLOR_MODE = 0x05;
+  static constexpr uint8_t SCENE_MODE = 0x01;
+  static constexpr uint8_t LOCAL_MUSIC_MODE = 0x04;
+  static constexpr uint8_t COLOR_MODE = 0x05;
   this->local_music_report_at_ = now;
   const uint8_t mode = data[7];
   this->local_music_known_ = data[2] == 0 || mode == SCENE_MODE || mode == LOCAL_MUSIC_MODE || mode == COLOR_MODE;
@@ -434,16 +434,16 @@ void GoveeLight::update_state(light::LightState *state) {
   bool native_state_ready = this->controller_.ready();
 #ifdef USE_GOVEE_DREAMVIEW
   const auto &native_group = this->controller_.dreamview();
-  native_state_ready &= !this->dreamview_enabled_ ||
-                        (this->initial_native_state_published_ && this->controller_.dreamview_selection_known() &&
-                         !native_group.startup_pending() &&
-                         (!this->controller_.dreamview_selected() || !native_group.brightness_mode_control() ||
-                          native_group.brightness_mode_known()));
+  native_state_ready &=
+      !this->dreamview_enabled_ || (this->initial_native_state_published_ &&
+                                    this->controller_.dreamview_selection_known() && !native_group.startup_pending() &&
+                                    (!this->controller_.dreamview_selected() ||
+                                     !native_group.brightness_mode_control() || native_group.brightness_mode_known()));
 #endif
   if (!native_state_ready) {
     // Associate restore values only; this does not switch the running FR.
-    if (!this->is_h6056_() && !this->is_h6022_() &&
-        values.get_color_mode() == light::ColorMode::RGB && !this->controller_.effect_requested())
+    if (!this->is_h6056_() && !this->is_h6022_() && values.get_color_mode() == light::ColorMode::RGB &&
+        !this->controller_.effect_requested())
       this->static_rgb_brightness_.restore(rgb_values, correct);
     return;
   }
@@ -480,8 +480,8 @@ void GoveeLight::update_state(light::LightState *state) {
 #endif
   } else if (this->is_h6022_() && values.get_color_mode() == light::ColorMode::COLOR_TEMPERATURE) {
     target.red = target.green = target.blue = 0;
-    target.temperature = std::clamp<int>(std::lround(values.get_color_temperature_kelvin()),
-                                         this->H6022_WHITE_TEMPERATURE, this->MAX_WHITE_TEMPERATURE);
+    target.temperature = std::clamp<int>(std::lround(values.get_color_temperature_kelvin()), H6022_WHITE_TEMPERATURE,
+                                         MAX_WHITE_TEMPERATURE);
   } else if (values.get_color_mode() == light::ColorMode::WHITE) {
     target.brightness = static_cast<uint8_t>(std::lround(correct(values.get_brightness() * values.get_white()) * 100));
     target.red = target.green = target.blue = 0;
@@ -522,38 +522,39 @@ void GoveeLight::publish_controller_state_(bool cancel_music) {
     call.set_effect("None");
   call.set_brightness(this->state_->gamma_uncorrect_lut(value.brightness / 100.0f));
 #ifdef USE_GOVEE_H6076_RUNNING_LIGHT
-  if (!cancel_music && this->controller_.running_light_requested()) {
-    // Segment status can change RGB during playback, without a new color request.
-  } else
+  // Segment status can change RGB during playback, without a new color request.
+  if (cancel_music || !this->controller_.running_light_requested()) {
 #endif
-  if (value.temperature != 0) {
-    if (this->is_h6056_() || this->is_h6022_()) {
-      call.set_color_mode(light::ColorMode::COLOR_TEMPERATURE);
-      call.set_color_temperature(1000000.0f / value.temperature);
+    if (value.temperature != 0) {
+      if (this->is_h6056_() || this->is_h6022_()) {
+        call.set_color_mode(light::ColorMode::COLOR_TEMPERATURE);
+        call.set_color_temperature(1000000.0f / value.temperature);
+      } else {
+        call.set_color_mode(light::ColorMode::WHITE);
+        call.set_white(1.0f);
+      }
+    } else if (this->is_h6056_() || this->is_h6022_()) {
+      const auto uncorrect = [this](uint8_t channel) { return this->state_->gamma_uncorrect_lut(channel / 255.0f); };
+      const float red = uncorrect(value.red), green = uncorrect(value.green), blue = uncorrect(value.blue);
+      call.set_color_mode(light::ColorMode::RGB);
+      call.set_color_brightness(std::max({red, green, blue}));
+      if ((value.red | value.green | value.blue) != 0)
+        call.set_rgb(red, green, blue);
     } else {
-      call.set_color_mode(light::ColorMode::WHITE);
-      call.set_white(1.0f);
-    }
-  } else if (this->is_h6056_() || this->is_h6022_()) {
-    const auto uncorrect = [this](uint8_t channel) { return this->state_->gamma_uncorrect_lut(channel / 255.0f); };
-    const float red = uncorrect(value.red), green = uncorrect(value.green), blue = uncorrect(value.blue);
-    call.set_color_mode(light::ColorMode::RGB);
-    call.set_color_brightness(std::max({red, green, blue}));
-    if ((value.red | value.green | value.blue) != 0)
-      call.set_rgb(red, green, blue);
-  } else {
-    bool native_brightness = this->controller_.effect_requested() || this->controller_.sleep_may_be_active();
+      bool native_brightness = this->controller_.effect_requested() || this->controller_.sleep_may_be_active();
 #ifdef USE_GOVEE_DREAMVIEW
-    native_brightness |= this->controller_.dreamview_selected();
+      native_brightness |= this->controller_.dreamview_selected();
 #endif
-    const auto rgb = this->static_rgb_brightness_.for_publication(
-        value, native_brightness,
-        [this](float channel) { return this->state_->gamma_uncorrect_lut(channel); });
-    call.set_color_mode(light::ColorMode::RGB);
-    call.set_brightness(rgb.brightness);
-    call.set_color_brightness(rgb.color_brightness);
-    call.set_rgb(rgb.red, rgb.green, rgb.blue);
+      const auto rgb = this->static_rgb_brightness_.for_publication(
+          value, native_brightness, [this](float channel) { return this->state_->gamma_uncorrect_lut(channel); });
+      call.set_color_mode(light::ColorMode::RGB);
+      call.set_brightness(rgb.brightness);
+      call.set_color_brightness(rgb.color_brightness);
+      call.set_rgb(rgb.red, rgb.green, rgb.blue);
+    }
+#ifdef USE_GOVEE_H6076_RUNNING_LIGHT
   }
+#endif
   call.set_transition_length(0);
   call.set_publish(true);
   call.set_save(true);
@@ -583,18 +584,18 @@ void GoveeLight::start_running_light(protocol::Controller::RunningLightRenderer 
 void GoveeLight::service_uart_(uint32_t now) {
 #ifdef USE_H6022_PROGRAM_SELECT
   const auto service_program = [this, now]() {
-    return this->program_select_->service(
-        now, this->controller_.state(), this->controller_.connected(now), this->controller_.busy(),
-        [this](const uint8_t *data, size_t size) { this->write_array(data, size); });
+    return this->program_select_->service(now, this->controller_.state(), this->controller_.connected(now),
+                                          this->controller_.busy(),
+                                          [this](const uint8_t *data, size_t size) { this->write_array(data, size); });
   };
   if (this->program_select_ != nullptr && this->program_select_->scene_transfer_pending() && service_program())
     return;
 #endif
 #ifdef USE_H6022_SCENE_PRESETS
   if (this->scene_presets_.enabled() &&
-      this->scene_presets_.service(
-          now, this->controller_.connected(now), this->participant_locked(), this->controller_.busy(),
-          [this](const uint8_t *data, size_t size) { this->write_array(data, size); }))
+      this->scene_presets_.service(now, this->controller_.connected(now), this->participant_locked(),
+                                   this->controller_.busy(),
+                                   [this](const uint8_t *data, size_t size) { this->write_array(data, size); }))
     return;
 #endif
 #ifdef USE_H6022_SEGMENTS
@@ -658,8 +659,7 @@ void GoveeLight::loop() {
       break;
     this->parser_.feed(byte, now, [this, now](uint8_t command, const uint8_t *data, size_t length) {
 #ifdef USE_GOVEE_DREAMVIEW_STATUS
-      if (command == 0x63 && this->fr_query_waiting_ &&
-          protocol::decode_fr_address(data, length, this->fr_address_)) {
+      if (command == 0x63 && this->fr_query_waiting_ && protocol::decode_fr_address(data, length, this->fr_address_)) {
         this->fr_address_known_ = true;
         this->fr_query_waiting_ = false;
         this->participant_.set_address(this->fr_address_);
@@ -718,25 +718,27 @@ void GoveeLight::loop() {
 #ifdef USE_GOVEE_DREAMVIEW
   auto &dreamview = this->controller_.dreamview();
   if (this->group_brightness_pending_) {
-    if (!this->controller_.dreamview_selected())
+    const bool ready = (this->controller_.state().power || this->controller_.dreamview_power_paused()) &&
+                       (!dreamview.brightness_mode_control() || dreamview.brightness_mode_known());
+    if (!this->controller_.dreamview_selected() ||
+        (ready && this->controller_.request_dreamview_brightness(this->pending_group_brightness_, now, 0))) {
       this->group_brightness_pending_ = false;
-    else if ((this->controller_.state().power || this->controller_.dreamview_power_paused()) &&
-             (!dreamview.brightness_mode_control() || dreamview.brightness_mode_known()) &&
-             this->controller_.request_dreamview_brightness(this->pending_group_brightness_, now, 0))
-      this->group_brightness_pending_ = false;
+    }
   }
   if (dreamview.brightness_storage_pending()) {
-    const bool saved = this->dreamview_brightness_preference_.save(&dreamview.stored_brightness()) &&
-                       global_preferences->sync();
+    const bool saved =
+        this->dreamview_brightness_preference_.save(&dreamview.stored_brightness()) && global_preferences->sync();
     dreamview.brightness_storage_complete(saved);
-    if (!saved)
+    if (!saved) {
       ESP_LOGW(TAG, "DreamView brightness recovery state could not be saved");
+    }
   }
   if (dreamview.storage_pending()) {
     const bool saved = this->dreamview_preference_.save(&dreamview.stored_group()) && global_preferences->sync();
     dreamview.storage_complete(saved);
-    if (!saved)
+    if (!saved) {
       ESP_LOGW(TAG, "DreamView group state could not be saved");
+    }
   }
 #endif
   // A participant's FR survives an ESP restart. Never replay a local static restore
@@ -752,13 +754,15 @@ void GoveeLight::loop() {
     if (!this->native_sleep_enabled_ || !this->controller_.sleep_status().enabled)
       this->controller_.sync_static_mode();
   }
-  if (!this->is_h6022_() && this->native_sleep_enabled_ && uint32_t(now - this->last_sleep_poll_) >= 5000 && !this->controller_.busy()) {
+  if (!this->is_h6022_() && this->native_sleep_enabled_ && uint32_t(now - this->last_sleep_poll_) >= 5000 &&
+      !this->controller_.busy()) {
     this->last_sleep_poll_ = now;
     if (this->controller_.active_timer_count() < 0 || this->controller_.wake_enabled() < 0 ||
-        this->controller_.clock_sync_failed())
+        this->controller_.clock_sync_failed()) {
       this->controller_.request_timer_inventory();
-    else
+    } else {
       this->controller_.refresh_sleep_status();
+    }
   }
   if ((this->native_sleep_enabled_ || this->is_h6022_()) && uint32_t(now - this->last_sleep_publish_) >= 1000) {
     this->last_sleep_publish_ = now;
@@ -775,8 +779,14 @@ void GoveeLight::loop() {
   if (this->clock_reply_pending_ && !this->controller_.busy()) {
     const auto current = this->time_source_->now();
     if (current.is_valid()) {
-      const uint8_t stamp[]{current.second, current.minute, current.hour, current.day_of_month, current.month,
-                            uint8_t(current.year), uint8_t(current.year >> 8), uint8_t(current.day_of_week - 1)};
+      const uint8_t stamp[]{current.second,
+                            current.minute,
+                            current.hour,
+                            current.day_of_month,
+                            current.month,
+                            uint8_t(current.year),
+                            uint8_t(current.year >> 8),
+                            uint8_t(current.day_of_week - 1)};
       const auto reply = protocol::encode(0xAA, stamp, sizeof(stamp));
       this->write_array(reply.bytes.data(), reply.size);
       this->clock_reply_pending_ = false;
@@ -798,8 +808,8 @@ void GoveeLight::loop() {
     this->publish_controller_state_(true);
   }
 #ifdef USE_TIME
-  if (!this->is_h6022_() && this->native_sleep_enabled_ && this->time_source_ != nullptr && !this->controller_.clock_synced() &&
-      !this->controller_.busy()) {
+  if (!this->is_h6022_() && this->native_sleep_enabled_ && this->time_source_ != nullptr &&
+      !this->controller_.clock_synced() && !this->controller_.busy()) {
     const auto current = this->time_source_->now();
     if (current.is_valid())
       this->controller_.sync_clock(current.hour, current.minute, current.second, current.day_of_week);
@@ -817,10 +827,11 @@ void GoveeLight::loop() {
   }
   if (this->controller_.take_update())
     this->publish_controller_state_();
-  if (this->controller_.connected(now) && !this->controller_.failed())
+  if (this->controller_.connected(now) && !this->controller_.failed()) {
     this->status_clear_warning();
-  else
+  } else {
     this->status_set_warning();
+  }
 }
 
 void GoveeLight::publish_sleep_entities_() {
@@ -866,8 +877,8 @@ void GoveeLight::publish_sleep_entities_() {
     const auto &wake = this->controller_.h6022_wake_record();
     if (wake[0] == 0xAA) {
       char summary[80];
-      std::snprintf(summary, sizeof(summary), "%s %02u:%02u, %u min, %u %%, Tage %u",
-                    wake[2] == 1 ? "Ein" : "Aus", wake[4], wake[5], wake[7], wake[3], wake[6] & 0x7F);
+      std::snprintf(summary, sizeof(summary), "%s %02u:%02u, %u min, %u %%, Tage %u", wake[2] == 1 ? "Ein" : "Aus",
+                    wake[4], wake[5], wake[7], wake[3], wake[6] & 0x7F);
       publish_text(this->wake_summary_sensor_, summary);
     }
   }
@@ -886,7 +897,7 @@ void GoveeLight::publish_sleep_entities_() {
 #ifdef USE_GOVEE_DREAMVIEW
 void GoveeDreamViewSwitch::write_state(bool state) {
   this->parent_->control_dreamview(state ? protocol::DreamView::Operation::ENABLE
-                                       : protocol::DreamView::Operation::DISABLE);
+                                         : protocol::DreamView::Operation::DISABLE);
 }
 
 void GoveeLight::service_dreamview_brightness_() {
@@ -898,8 +909,7 @@ void GoveeLight::service_dreamview_brightness_() {
     this->shared_brightness_observed_ = false;
     return;
   }
-  if (this->group_brightness_pending_ ||
-      group.operation_pending() || group.busy() || this->controller_.busy())
+  if (this->group_brightness_pending_ || group.operation_pending() || group.busy() || this->controller_.busy())
     return;
   if (this->published_group_brightness_revision_ == group.group_brightness_revision() &&
       this->published_brightness_mode_revision_ == group.brightness_mode_revision() &&
@@ -919,8 +929,8 @@ void GoveeLight::service_dreamview_brightness_() {
   // Live App edits to the shared gain also need the master's separate local
   // gain. The first read adopts the running FR state without changing output.
   if (common && shared != 0 && (changed_shared || changed_mode || activated) && group.enabled() &&
-      this->controller_.state().power &&
-      !this->controller_.sleep_may_be_active() && this->controller_.state().brightness != shared) {
+      this->controller_.state().power && !this->controller_.sleep_may_be_active() &&
+      this->controller_.state().brightness != shared) {
     auto target = this->controller_.state();
     target.brightness = shared;
     this->controller_.request(target);
@@ -937,23 +947,25 @@ void GoveeLight::publish_dreamview_() {
     const bool paused = this->controller_.dreamview_power_paused();
     if (paused != this->saved_dreamview_power_pause_) {
       const protocol::DreamViewStoredPowerPause power{1, paused, uint8_t(this->dreamview_member_count_),
-                                                     this->dreamview_members_};
-      if (this->dreamview_power_preference_.save(&power) && global_preferences->sync())
+                                                      this->dreamview_members_};
+      if (this->dreamview_power_preference_.save(&power) && global_preferences->sync()) {
         this->saved_dreamview_power_pause_ = paused;
-      else
+      } else {
         ESP_LOGW(TAG, "DreamView power pause could not be saved");
+      }
     }
   }
   // Activation and peer connectivity are independent hardware states. An enabled
   // session must remain switchable off even when a member cannot connect.
-  if (this->dreamview_switch_ != nullptr)
+  if (this->dreamview_switch_ != nullptr) {
     this->dreamview_switch_->publish_native_state(this->controller_.dreamview_selection_known(),
-                                                     this->controller_.dreamview_selected());
+                                                  this->controller_.dreamview_selected());
+  }
 #ifdef USE_GOVEE_DREAMVIEW_BRIGHTNESS
   const bool brightness_ready = !dreamview.busy() && !dreamview.operation_pending();
   if (this->dreamview_same_brightness_ != nullptr && brightness_ready)
-    this->dreamview_same_brightness_->publish_native_state(
-        dreamview.brightness_mode_known(), dreamview.same_brightness());
+    this->dreamview_same_brightness_->publish_native_state(dreamview.brightness_mode_known(),
+                                                           dreamview.same_brightness());
 #ifdef USE_NUMBER
   if (brightness_ready)
     for (size_t i = 0; i < this->dreamview_member_count_; ++i)
@@ -961,7 +973,7 @@ void GoveeLight::publish_dreamview_() {
         const auto level = dreamview.member_brightness(i + 1);
         // A zero register is not a confirmed participant brightness.
         this->dreamview_member_brightness_[i]->publish_native_state(dreamview.group_brightness_known() && level != 0,
-                                                                   level);
+                                                                    level);
       }
 #endif
 #endif
@@ -978,16 +990,18 @@ void GoveeLight::publish_dreamview_() {
 #endif
 #endif
   if (this->dreamview_connection_ != nullptr) {
-    if (dreamview.connection_known())
+    if (dreamview.connection_known()) {
       this->dreamview_connection_->publish_state(dreamview.connected());
-    else if (this->dreamview_connection_->has_state())
+    } else if (this->dreamview_connection_->has_state()) {
       this->dreamview_connection_->invalidate_state();
+    }
   }
   if (this->dreamview_problem_ != nullptr) {
-    if (dreamview.enabled_known() || dreamview.failed())
+    if (dreamview.enabled_known() || dreamview.failed()) {
       this->dreamview_problem_->publish_state(dreamview.failed());
-    else if (this->dreamview_problem_->has_state())
+    } else if (this->dreamview_problem_->has_state()) {
       this->dreamview_problem_->invalidate_state();
+    }
   }
 #ifdef USE_TEXT_SENSOR
   if (this->dreamview_status_ != nullptr &&
@@ -1057,8 +1071,8 @@ bool GoveeLight::service_fr_address_(uint32_t now) {
     this->fr_query_waiting_ = false;
     ESP_LOGW(TAG, "FR address query timed out; retrying after five seconds");
   }
-  if ((this->fr_query_attempted_ && uint32_t(now - this->fr_query_at_) < 5000) ||
-      !this->controller_.connected(now) || this->controller_.busy())
+  if ((this->fr_query_attempted_ && uint32_t(now - this->fr_query_at_) < 5000) || !this->controller_.connected(now) ||
+      this->controller_.busy())
     return false;
 #ifdef USE_GOVEE_DREAMVIEW
   if (this->controller_.dreamview().busy())
@@ -1102,7 +1116,7 @@ void GoveeLight::service_dreamview_status_(uint32_t now) {
     protocol::DreamViewNonce nonce;
     if (this->status_master_.due(flags, now) && this->next_status_nonce_(nonce)) {
       const auto offer = this->status_master_.offer(this->status_auth_, this->fr_address_, nonce, flags,
-                                                  this->dreamview_members_, this->dreamview_member_count_, now);
+                                                    this->dreamview_members_, this->dreamview_member_count_, now);
       if (offer.size != 0)
         this->status_transport_->send_packet(offer.bytes.data(), offer.size);
     }
@@ -1119,8 +1133,8 @@ void GoveeLight::service_dreamview_status_(uint32_t now) {
 #endif
   this->participant_.expire(now);
   const auto stored = this->participant_.stored();
-  bool needs_save = this->participant_.assigned() &&
-                    (this->participant_save_failed_ || !(stored == this->saved_participant_));
+  bool needs_save =
+      this->participant_.assigned() && (this->participant_save_failed_ || !(stored == this->saved_participant_));
   if (needs_save && (!this->participant_save_failed_ || !(stored == this->attempted_participant_) ||
                      now - this->last_participant_save_ >= 5000)) {
     this->attempted_participant_ = stored;
@@ -1139,9 +1153,9 @@ void GoveeLight::service_dreamview_status_(uint32_t now) {
   const bool selected = this->participant_.selected(now);
   // H6056 and H6022 can operate standalone without a master assignment.
   const bool generation_failed = this->status_boot_ == 0 && !this->status_waiting_for_time_;
-  const bool locked = generation_failed || !this->status_auth_.configured() || needs_save || starting || selected ||
-                      (!this->is_h6056_() && !this->is_h6022_() &&
-                       (!this->fr_address_known_ || !this->participant_.assigned()));
+  const bool locked =
+      generation_failed || !this->status_auth_.configured() || needs_save || starting || selected ||
+      (!this->is_h6056_() && !this->is_h6022_() && (!this->fr_address_known_ || !this->participant_.assigned()));
   if (locked != this->participant_locked()) {
 #ifdef USE_GOVEE_H6056
     if (this->is_h6056_())
@@ -1191,14 +1205,16 @@ void GoveeLight::service_dreamview_status_(uint32_t now) {
 #endif
 
 void GoveeLight::dump_config() {
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_DEBUG
   ESP_LOGCONFIG(TAG, "Component version: " GOVEE_H6076_VERSION);
   const char *model = this->is_h6022_() ? "H6022" : this->is_h6056_() ? "H6056" : "H6076";
   ESP_LOGCONFIG(TAG, "Govee UART light (%s)", model);
   if (this->is_h6056_() || this->is_h6022_()) {
-    ESP_LOGCONFIG(TAG, "White temperature: %u-%u K", this->warm_white_kelvin_(), this->MAX_WHITE_TEMPERATURE);
+    ESP_LOGCONFIG(TAG, "White temperature: %u-%u K", this->warm_white_kelvin_(), MAX_WHITE_TEMPERATURE);
   } else {
     ESP_LOGCONFIG(TAG, "Warm white command: %u K", this->warm_white_kelvin_());
   }
+#endif
 }
 
 }  // namespace esphome::govee_h6076

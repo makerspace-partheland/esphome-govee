@@ -1,5 +1,7 @@
 # Govee lights for ESPHome
 
+[![ESPHome CI](https://github.com/makerspace-partheland/esphome-govee/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/makerspace-partheland/esphome-govee/actions/workflows/ci.yml?query=branch%3Amain)
+
 [Deutsch](#deutsch) | [English](#english)
 
 ## Deutsch

@@ -15,9 +15,7 @@ constexpr uint8_t BAR_POWER_MASK = BAR_POWER_BITS[0] | BAR_POWER_BITS[1];
 
 using Frame = std::array<uint8_t, 20>;
 
-inline protocol::Packet wrap(Frame frame) {
-  return protocol::control_packet(frame);
-}
+inline protocol::Packet wrap(Frame frame) { return protocol::control_packet(frame); }
 
 inline bool valid_report(const uint8_t *data) {
   if (data[0] != 0xAA || (data[1] != 0x33 && data[1] != 0xA5))

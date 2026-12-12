@@ -92,12 +92,12 @@ class GoveeLight final : public Component, public light::LightOutput, public uar
     return this->scene_presets_.enabled() && this->scene_presets_.replace(slot, scene);
   }
 #endif
-  bool set_h6022_touch(bool enabled, int start_hour, int start_minute, int end_hour, int end_minute,
-                       int sensitivity, int brightness) {
+  bool set_h6022_touch(bool enabled, int start_hour, int start_minute, int end_hour, int end_minute, int sensitivity,
+                       int brightness) {
     if (!this->is_h6022_() || this->participant_locked() || !this->controller_.connected(millis()))
       return false;
-    const auto packet = this->controller_.h6022_touch_packet(enabled, start_hour, start_minute, end_hour,
-                                                             end_minute, sensitivity, brightness);
+    const auto packet = this->controller_.h6022_touch_packet(enabled, start_hour, start_minute, end_hour, end_minute,
+                                                             sensitivity, brightness);
     if (!packet.size)
       return false;
     this->write_array(packet.bytes.data(), packet.size);
@@ -113,9 +113,8 @@ class GoveeLight final : public Component, public light::LightOutput, public uar
     return true;
   }
   bool set_h6022_timer(int slot, bool enabled, bool power, int hour, int minute, int repeat_mask) {
-    if (!this->is_h6022_() || this->participant_locked() || !this->controller_.connected(millis()) ||
-        slot < 1 || slot > 4 ||
-        hour < 0 || hour > 23 || minute < 0 || minute > 59 || repeat_mask < 0 || repeat_mask > 128)
+    if (!this->is_h6022_() || this->participant_locked() || !this->controller_.connected(millis()) || slot < 1 ||
+        slot > 4 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || repeat_mask < 0 || repeat_mask > 128)
       return false;
     const auto packet = protocol::control_packet({0x33, 0x23, uint8_t(slot - 1), uint8_t((enabled ? 0x80 : 0) | power),
                                                   uint8_t(hour), uint8_t(minute), uint8_t(0x80 | repeat_mask)});
@@ -163,9 +162,7 @@ class GoveeLight final : public Component, public light::LightOutput, public uar
     if (enabled)
       this->controller_.dreamview().enable_brightness_mode_control();
   }
-  void set_dreamview_manage_group(bool manage_group) {
-    this->controller_.dreamview().set_manage_group(manage_group);
-  }
+  void set_dreamview_manage_group(bool manage_group) { this->controller_.dreamview().set_manage_group(manage_group); }
   void add_dreamview_member(uint64_t address) {
     for (size_t i = 0; i < 6; ++i)
       this->dreamview_members_[this->dreamview_member_count_][i] = address >> ((5 - i) * 8);
@@ -221,8 +218,9 @@ class GoveeLight final : public Component, public light::LightOutput, public uar
   void set_dreamview_status(text_sensor::TextSensor *entity) { this->dreamview_status_ = entity; }
 #endif
   void control_dreamview(protocol::DreamView::Operation operation) {
-    if (!this->controller_.request_dreamview(operation, millis()))
+    if (!this->controller_.request_dreamview(operation, millis())) {
       ESP_LOGW("govee_h6076", "DreamView request rejected: controller busy, sleep active, or no members configured");
+    }
   }
 #endif
   void set_native_sleep(bool enabled) { this->native_sleep_enabled_ = enabled; }
@@ -326,8 +324,7 @@ class GoveeLight final : public Component, public light::LightOutput, public uar
   void start_scene(uint16_t scene, const uint8_t *body, size_t size) {
 #ifdef GOVEE_H6056_DIRECT_SCENES
     static constexpr uint16_t DIRECT[] = GOVEE_H6056_DIRECT_SCENES;
-    const bool direct =
-        this->is_h6056_() && std::find(std::begin(DIRECT), std::end(DIRECT), scene) != std::end(DIRECT);
+    const bool direct = this->is_h6056_() && std::find(std::begin(DIRECT), std::end(DIRECT), scene) != std::end(DIRECT);
     this->controller_.start_scene(scene, body, size, direct);
 #else
     this->controller_.start_scene(scene, body, size);
@@ -536,9 +533,7 @@ class GoveeDreamViewButton : public button::Button {
   void set_parent(GoveeLight *parent) { this->parent_ = parent; }
 
  protected:
-  void press_action() override {
-    this->parent_->control_dreamview(protocol::DreamView::Operation::REMOVE);
-  }
+  void press_action() override { this->parent_->control_dreamview(protocol::DreamView::Operation::REMOVE); }
   GoveeLight *parent_{nullptr};
 };
 #endif
@@ -653,7 +648,8 @@ class GoveeSegmentLight final : public light::LightOutput {
 
 class GoveeSegmentsEffect final : public light::LightEffect
 #ifdef USE_GOVEE_SEGMENT_LIGHTS
-    , public light::LightRemoteValuesListener
+    ,
+                                  public light::LightRemoteValuesListener
 #endif
 {
  public:
@@ -753,5 +749,3 @@ class GoveeMusicSensitivityNumber final : public number::Number, public Componen
 #endif
 
 }  // namespace esphome::govee_h6076
-
-#include "automation.h"
