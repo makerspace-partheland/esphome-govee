@@ -99,7 +99,9 @@ def check_invalid(folder, model, text):
         board = "generic-rtl8720cm-4mb-1712k"
         reject(board, "generic-rtl8710bn-2mb-788k", "Cannot resolve pin name")
         reject(board, "generic-rtl8720cf-2mb-992k", "requires rtl87xx board")
-        reject("tx_pin: PA14", "tx_pin: PA12", "requires UART0")
+        reject("tx_pin: PA14", "tx_pin: PA12", "has no hardware UART on these pins")
+        # PA11 is a valid UART0 TX pin on the board, but the lamp uses PA14.
+        reject("tx_pin: PA14", "tx_pin: PA11", "requires UART0")
         key = "\n    key: !secret api_encryption_key\n"
         reject(key, '\n    key: ""\n', "Encryption key must be base64")
         reject(key, "\n", "cannot be inherited at build time")
