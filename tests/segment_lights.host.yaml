@@ -35,6 +35,9 @@ output:
 light:
   - platform: rgb
     resume_effect: true
+    # ESPHome only compiles LightState effect support for lights with effects.
+    effects:
+      - pulse:
     id: framework_light
     red: channel
     green: channel
