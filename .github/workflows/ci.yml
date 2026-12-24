@@ -72,7 +72,7 @@ jobs:
       - name: Python und C++ nach den ESPHome-Regeln prüfen
         if: steps.scope.outputs.scope == 'full'
         run: |
-          python -m pip install ruff==0.17.7 clang-format==23.1.8
+          python -m pip install ruff==0.17.8 clang-format==23.1.8
           curl -fsSL --retry 3 "$ESPHOME_RULES/pyproject.toml" -o "$RUNNER_TEMP/pyproject.toml"
           curl -fsSL --retry 3 "$ESPHOME_RULES/.clang-format" -o "$RUNNER_TEMP/.clang-format"
           ruff check --config "$RUNNER_TEMP/pyproject.toml" components .github/scripts
@@ -104,7 +104,7 @@ jobs:
         env:
           VERSION: ${{ needs.checks.outputs.version }}
         run: |
-          python -m pip install "esphome==$VERSION" clang-tidy==23.1.7
+          python -m pip install "esphome==$VERSION" clang-tidy==23.1.8
           esphome version
           curl -fsSL --retry 3 "$ESPHOME_RULES/.clang-tidy" -o "$RUNNER_TEMP/.clang-tidy"
           bash .github/scripts/host-tests.sh "$RUNNER_TEMP/.clang-tidy"
